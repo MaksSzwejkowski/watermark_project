@@ -1,0 +1,15 @@
+
+# Tymczasowe pliki audio
+temp_audio/
+
+# Pliki generowane przez Pythona
+__pycache__/
+*.pyc
+
+# Lokalne środowiska Pythona
+.venv/
+venv/
+
+# Lokalne ustawienia i sekrety
+.env
+.streamlit/secrets.toml
