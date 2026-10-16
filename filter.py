@@ -29,4 +29,3 @@ FDP = Lowpass(freq_low, order)
 
 H_fgp = FGP.makeFilter()
 H_fdp = FDP.makeFilter()
-

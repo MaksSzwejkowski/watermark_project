@@ -1,7 +1,12 @@
 from pydub import AudioSegment
 
-Plikmp3 = "source.mp3"
-Plikwav = "source.wav"
 
-audio = AudioSegment.from_wav(Plikwav)
-audio.export(Plikmp3, format="mp3")
+def kompresjaMP3(Plikwav, Plikmp3):
+
+    audio = AudioSegment.from_wav(Plikwav)
+    audio.export(Plikmp3, format="mp3")
+
+plik_wejsciowy = "test.wav"
+plik_wyjsciowy = "test.mp3"
+
+kompresjaMP3(plik_wejsciowy, plik_wyjsciowy)
