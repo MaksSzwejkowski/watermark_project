@@ -14,11 +14,11 @@ def test_wavmark():
         output = Path(temp_dir) / "marked.wav"
 
         # 1. Osadzanie watermarku
-        print("Osadzanie watermarku...")
+        print("Osadzanie watermarku")
         embed(INPUT, output, MESSAGE)
 
         # 2. Detekcja watermarku
-        print("Detekcja watermarku...")
+        print("Detekcja watermarku")
         result = detect(output)
         received = result["detected_bits"]
 
@@ -39,10 +39,12 @@ def test_wavmark():
         print("BER:", ber)
 
         if errors != 0:
-            raise AssertionError(f"Test niezaliczony: BER = {ber}")
+            raise AssertionError(f"BER = {ber}")
 
-        print("TEST ZALICZONY")
+        print("Wykryto watermark")
 
-
+'''
+Raczej nie będzie potrzebne w przyszłości 
 if __name__ == "__main__":
     test_wavmark()
+'''
