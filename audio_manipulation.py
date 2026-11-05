@@ -17,7 +17,6 @@ def adding_noise(sample, noise):
     return noisy_audio
 
 def kompresjaMP3(Plikwav, Plikmp3):
-
     audio = AudioSegment.from_wav(Plikwav)
     audio.export(Plikmp3, format="mp3")
 

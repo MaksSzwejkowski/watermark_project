@@ -55,10 +55,11 @@ if uploaded_file is not None:
         bitrate = st.select_slider("Bitrate (kbps)", options=[32, 64, 96, 128, 192, 256, 320], value=64)
         attack_params['bitrate'] = f"{bitrate}k"
         
-    elif attack_type == "Przycinanie (Crop)":
+    elif attack_type == "Przycinanie":
         # Podwójny suwak do wyboru zakresu przycięcia (w procentach pliku)
         st.write("Parametry przycięcia:")
-        crop_range = st.slider("Zachowaj fragment", min_value=0, max_value=100, value=(10, 90))
+        total_duration = int(len(data)/samplerate)
+        crop_range = st.slider("Zachowaj fragment", min_value=0, max_value=total_duration, value=(0, total_duration), step=1)
         attack_params['crop_start_pct'] = crop_range[0]
         attack_params['crop_end_pct'] = crop_range[1]
 
@@ -77,17 +78,23 @@ if uploaded_file is not None:
 
         if attack_type == "Brak":
             attacked_audio = watermarked_audio
+
         elif attack_type == "Dodanie szumu":
-            noise = np.random.normal(0, 0.01, data.shape)
+            noise = np.random.normal(0, noise_amplitude, data.shape)
             new_data = adding_noise(new_data, noise)
+
         elif attack_type == "Kompresja MP3":
             attacked_audio_mp3 = "temp_audio/attacked.mp3"
             kompresjaMP3(watermarked_audio, attacked_audio_mp3)
+
         elif attack_type == "Przycinanie":
-            start = samplerate * crop_range[0]
-            end = samplerate * crop_range[1]
+            start = samplerate * int(crop_range[0])
+            end = samplerate * int(crop_range[1])
+            start = max(0, start)
+            end = min(len(new_data), end)
             new_data = slicing(new_data, start, end)
+
         elif attack_type == "Zmiana głośności":
             new_data = changing_amplitude(new_data, volume)
 
-    sf.write("attacked.wav", new_data, samplerate) 
+        sf.write("temp_audio/attacked.wav", new_data, samplerate) 
