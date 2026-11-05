@@ -34,7 +34,7 @@ if uploaded_file is not None:
 
     attack_type = st.selectbox(
         "Wybierz rodzaj zniekształcenia sygnału:",
-        ["Brak", "Dodanie szumu", "Kompresja MP3", "Przycinanie", "Zmiana głośności"]
+        ["Brak", "Dodanie szumu", "Kompresja MP3", "Przycinanie", "Zmiana głośności", "Filtracja"]
     )
     attack_params = {}
     
@@ -58,10 +58,13 @@ if uploaded_file is not None:
 
     elif attack_type == "Zmiana głośności":
             st.write("Głośność:")
-            volume = st.slider("Głośność", min_value=0.0, max_value=100.0, value=10.0, step=5.0)
+            volume = st.slider("Głośność", min_value=0.0, max_value=100.0, step=5.0)
             attack_params['volume'] = volume
-    
-    # Przycisk uruchamiający przetwarzanie
+    elif attack_type == "Filtracja":
+        filter_type = st.selectbox(
+            "Wybierz rodzaj filtru:",
+            ["Filtr dolnoprzepustowy", "Filtr górnoprzepustowy", "Filtr pasmowoprzepustowy", "Filtr pasmowozaporowy"])
+
     if st.button("Uruchom przetwarzanie"):
         st.info(f"Wybrany atak: {attack_type}")
         #Nad tym watermarked_audio trzeba będzie zarzucić te algorytmy znakowania, to powiedz mi potem kto ma to zrobić
@@ -87,8 +90,19 @@ if uploaded_file is not None:
             end = min(len(new_data), end)
             new_data = slicing(new_data, start, end)
 
+        elif attack_type == "Filtracja":
+            if filter_type == "Filtr dolnoprzepustowy":
+                pass
+            elif filter_type == "Filtr górnoprzepustowy":
+                pass
+            elif  filter_type == "Filtr pasmowoprzepustowy":
+                pass
+            elif filter_type == "Filtr pasmowozaporowy":
+                pass
+
+
         elif attack_type == "Zmiana głośności":
-            new_data = changing_amplitude(new_data, volume)
+            pass
 
         sf.write("temp_audio/attacked.wav", new_data, samplerate)
         st.audio(new_data, sample_rate=samplerate) 
