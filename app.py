@@ -1,20 +1,22 @@
 import streamlit as st
 import os
+import soundfile as sf
+import numpy as np 
+from audio_manipulation import slicing, adding_noise, changing_amplitude, kompresjaMP3
+
+
 
 # Tworzymy folder na tymczasowe pliki audio (jeśli nie istnieje)
 SAVE_DIR = "temp_audio"
 if not os.path.exists(SAVE_DIR):
     os.makedirs(SAVE_DIR)
 
-st.title("Testowy System Znakowania Audio")
+st.title("System do testowania algorytmów znakowania wodnego fonii")
 
 # Tor 1: Wgrywanie pliku
-st.header("1. Wejście (Tor 1)")
-uploaded_file = st.file_uploader("Wybierz plik audio", type=['wav', 'flac', 'mp3', 'm4a'])
+st.header("1. Wejście")
+uploaded_file = st.file_uploader("Wybierz plik audio", type=['wav'])
 
-# Tor 2: Źródło z mikrofonu 
-st.header("2. Mikrofon (Tor 2)")
-st.info("Opcja nagrywania strumienia z mikrofonu zostanie zaimplementowana wkrótce.")
 
 if uploaded_file is not None:
     # Odtwarzacz oryginalnego pliku
@@ -25,23 +27,23 @@ if uploaded_file is not None:
     with open(file_path, "wb") as f:
         f.write(uploaded_file.getbuffer())
     
-    st.success(f"Plik został fizycznie zapisany na maszynie wirtualnej w: {file_path}")
-
+    st.success(f"Plik został fizycznie zapisany: {file_path}")
+    data, samplerate = sf.read(f'{file_path}')
+    new_data = data 
     st.divider() # Pozioma linia oddzielająca
 
     # KROK B: Symulator Ataków (Interfejs)
-    st.header("3. Kanał Transmisyjny (Ataki)")
+    st.header("3. Kanał Transmisyjny")
     
     # Wybór zniekształcenia
     attack_type = st.selectbox(
         "Wybierz rodzaj zniekształcenia sygnału:",
-        ["Brak (Czysty kanał)", "Dodanie Szumu (AWGN)", "Kompresja MP3", "Przycinanie (Crop)"]
+        ["Brak", "Dodanie szumu", "Kompresja MP3", "Przycinanie", "Zmiana głośności"]
     )
-    
-    # Konfiguracja parametrów ataku w zależności od wyboru
+
     attack_params = {} # Słownik do przechowywania wybranych parametrów
     
-    if attack_type == "Dodanie Szumu (AWGN)":
+    if attack_type == "Dodanie szumu":
         # Suwak dla amplitudy szumu (od 0.0 do 1.0, domyślnie 0.1, skok 0.05)
         st.write("Parametry szumu:")
         noise_amplitude = st.slider("Amplituda szumu", min_value=0.0, max_value=1.0, value=0.1, step=0.05)
@@ -56,20 +58,36 @@ if uploaded_file is not None:
     elif attack_type == "Przycinanie (Crop)":
         # Podwójny suwak do wyboru zakresu przycięcia (w procentach pliku)
         st.write("Parametry przycięcia:")
-        crop_range = st.slider("Zachowaj fragment (w % długości)", min_value=0, max_value=100, value=(10, 90))
+        crop_range = st.slider("Zachowaj fragment", min_value=0, max_value=100, value=(10, 90))
         attack_params['crop_start_pct'] = crop_range[0]
         attack_params['crop_end_pct'] = crop_range[1]
+
+    elif attack_type == "Zmiana głośności":
+            st.write("Głośność:")
+            volume = st.slider("Głośność", min_value=0.0, max_value=100.0, value=10.0, step=5.0)
+            attack_params['volume'] = volume
     
     # Przycisk uruchamiający przetwarzanie
     if st.button("Uruchom przetwarzanie"):
         st.info(f"Rozpoczynam przetwarzanie pliku... Wybrany atak: {attack_type}")
-        if attack_type != "Brak (Czysty kanał)":
-             st.write(f"Z parametrami: {attack_params}")
-        
-        # --- TUTAJ W PRZYSZŁOŚCI WEPNIEMY NASZ KOD PYTHONOWY ---
-        # 1. Załadowanie modelu (np. AudioSeal)
-        # 2. Wstrzyknięcie znaku
-        # 3. Nałożenie wybranego ataku (np. szumu)
-        # 4. Wyciągnięcie znaku i obliczenie metryk (SNR, BER)
-        
-        st.warning("Przetwarzanie jeszcze nie jest zaimplementowane. To jest nasze aktualne miejsce pracy!")
+        #Nad tym watermarked_audio trzeba będzie zarzucić te algorytmy znakowania, to powiedz mi potem kto ma to zrobić
+
+        watermarked_audio = "temp_audio/watermarked.wav"
+        attacked_audio = "temp_audio/attacked.wav"
+
+        if attack_type == "Brak":
+            attacked_audio = watermarked_audio
+        elif attack_type == "Dodanie szumu":
+            noise = np.random.normal(0, 0.01, data.shape)
+            new_data = adding_noise(new_data, noise)
+        elif attack_type == "Kompresja MP3":
+            attacked_audio_mp3 = "temp_audio/attacked.mp3"
+            kompresjaMP3(watermarked_audio, attacked_audio_mp3)
+        elif attack_type == "Przycinanie":
+            start = samplerate * crop_range[0]
+            end = samplerate * crop_range[1]
+            new_data = slicing(new_data, start, end)
+        elif attack_type == "Zmiana głośności":
+            new_data = changing_amplitude(new_data, volume)
+
+    sf.write("attacked.wav", new_data, samplerate) 
