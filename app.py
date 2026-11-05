@@ -21,8 +21,7 @@ uploaded_file = st.file_uploader("Wybierz plik audio", type=['wav'])
 if uploaded_file is not None:
     # Odtwarzacz oryginalnego pliku
     st.audio(uploaded_file)
-    
-    # KROK A: Zapisanie pliku fizycznie na dysku Linuksa -> wynikiem jest np. temp_audio/test.wav
+
     file_path = os.path.join(SAVE_DIR, uploaded_file.name)
     with open(file_path, "wb") as f:
         f.write(uploaded_file.getbuffer())
@@ -31,20 +30,15 @@ if uploaded_file is not None:
     data, samplerate = sf.read(f'{file_path}')
     new_data = data 
     st.divider() # Pozioma linia oddzielająca
-
-    # KROK B: Symulator Ataków (Interfejs)
     st.header("3. Kanał Transmisyjny")
-    
-    # Wybór zniekształcenia
+
     attack_type = st.selectbox(
         "Wybierz rodzaj zniekształcenia sygnału:",
         ["Brak", "Dodanie szumu", "Kompresja MP3", "Przycinanie", "Zmiana głośności"]
     )
-
-    attack_params = {} # Słownik do przechowywania wybranych parametrów
+    attack_params = {}
     
     if attack_type == "Dodanie szumu":
-        # Suwak dla amplitudy szumu (od 0.0 do 1.0, domyślnie 0.1, skok 0.05)
         st.write("Parametry szumu:")
         noise_amplitude = st.slider("Amplituda szumu", min_value=0.0, max_value=1.0, value=0.1, step=0.05)
         attack_params['amplitude'] = noise_amplitude
@@ -56,7 +50,6 @@ if uploaded_file is not None:
         attack_params['bitrate'] = f"{bitrate}k"
         
     elif attack_type == "Przycinanie":
-        # Podwójny suwak do wyboru zakresu przycięcia (w procentach pliku)
         st.write("Parametry przycięcia:")
         total_duration = int(len(data)/samplerate)
         crop_range = st.slider("Zachowaj fragment", min_value=0, max_value=total_duration, value=(0, total_duration), step=1)
@@ -70,7 +63,7 @@ if uploaded_file is not None:
     
     # Przycisk uruchamiający przetwarzanie
     if st.button("Uruchom przetwarzanie"):
-        st.info(f"Rozpoczynam przetwarzanie pliku... Wybrany atak: {attack_type}")
+        st.info(f"Wybrany atak: {attack_type}")
         #Nad tym watermarked_audio trzeba będzie zarzucić te algorytmy znakowania, to powiedz mi potem kto ma to zrobić
 
         watermarked_audio = "temp_audio/watermarked.wav"
@@ -97,4 +90,5 @@ if uploaded_file is not None:
         elif attack_type == "Zmiana głośności":
             new_data = changing_amplitude(new_data, volume)
 
-        sf.write("temp_audio/attacked.wav", new_data, samplerate) 
+        sf.write("temp_audio/attacked.wav", new_data, samplerate)
+        st.audio(new_data, sample_rate=samplerate) 
