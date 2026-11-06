@@ -19,7 +19,6 @@ uploaded_file = st.file_uploader("Wybierz plik audio", type=['wav'])
 
 
 if uploaded_file is not None:
-    # Odtwarzacz oryginalnego pliku
     st.audio(uploaded_file)
 
     file_path = os.path.join(SAVE_DIR, uploaded_file.name)
@@ -34,7 +33,7 @@ if uploaded_file is not None:
 
     attack_type = st.selectbox(
         "Wybierz rodzaj zniekształcenia sygnału:",
-        ["Brak", "Dodanie szumu", "Kompresja MP3", "Przycinanie", "Zmiana głośności", "Filtracja"]
+        ["Brak", "Dodanie szumu", "Kompresja", "Przycinanie", "Zmiana głośności", "Filtracja"]
     )
     attack_params = {}
     
@@ -43,11 +42,11 @@ if uploaded_file is not None:
         noise_amplitude = st.slider("Amplituda szumu", min_value=0.0, max_value=1.0, value=0.1, step=0.05)
         attack_params['amplitude'] = noise_amplitude
         
-    elif attack_type == "Kompresja MP3":
-        # Suwak dla bitrate (od 32k do 320k, domyślnie 64k)
-        st.write("Parametry kompresji:")
-        bitrate = st.select_slider("Bitrate (kbps)", options=[32, 64, 96, 128, 192, 256, 320], value=64)
-        attack_params['bitrate'] = f"{bitrate}k"
+    elif attack_type == "Kompresja":
+        compression_type = st.selectbox(
+                    "Wybierz rodzaj kompresji:",
+                    ["MP3", "AAC", "OGG"])
+        attack_params['compression_type'] = compression_type
         
     elif attack_type == "Przycinanie":
         st.write("Parametry przycięcia:")
@@ -60,10 +59,12 @@ if uploaded_file is not None:
             st.write("Głośność:")
             volume = st.slider("Głośność", min_value=0.0, max_value=100.0, step=5.0)
             attack_params['volume'] = volume
+
     elif attack_type == "Filtracja":
         filter_type = st.selectbox(
             "Wybierz rodzaj filtru:",
             ["Filtr dolnoprzepustowy", "Filtr górnoprzepustowy", "Filtr pasmowoprzepustowy", "Filtr pasmowozaporowy"])
+        attack_params['filter_type'] = filter_type
 
     if st.button("Uruchom przetwarzanie"):
         st.info(f"Wybrany atak: {attack_type}")
@@ -79,9 +80,14 @@ if uploaded_file is not None:
             noise = np.random.normal(0, noise_amplitude, data.shape)
             new_data = adding_noise(new_data, noise)
 
-        elif attack_type == "Kompresja MP3":
-            attacked_audio_mp3 = "temp_audio/attacked.mp3"
-            kompresjaMP3(watermarked_audio, attacked_audio_mp3)
+        elif attack_type == "Kompresja":
+            if compression_type == "MP3":
+                attacked_audio_mp3 = "temp_audio/attacked.mp3"
+                kompresjaMP3(attacked_audio, attacked_audio_mp3)
+            elif compression_type == "AAC":
+                pass
+            elif compression_type == "OGG":
+                pass
 
         elif attack_type == "Przycinanie":
             start = samplerate * int(crop_range[0])
