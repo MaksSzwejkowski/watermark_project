@@ -2,18 +2,16 @@ import streamlit as st
 import os
 import soundfile as sf
 import numpy as np 
-from audio_manipulation import slicing, adding_noise, changing_amplitude, kompresjaMP3
+from audio_manipulation import slicing, adding_noise, kompresjaMP3, makeFilter
 
 
 
-# Tworzymy folder na tymczasowe pliki audio (jeśli nie istnieje)
+
 SAVE_DIR = "temp_audio"
 if not os.path.exists(SAVE_DIR):
     os.makedirs(SAVE_DIR)
 
 st.title("System do testowania algorytmów znakowania wodnego fonii")
-
-# Tor 1: Wgrywanie pliku
 st.header("1. Wejście")
 uploaded_file = st.file_uploader("Wybierz plik audio", type=['wav'])
 
@@ -28,7 +26,7 @@ if uploaded_file is not None:
     st.success(f"Plik został fizycznie zapisany: {file_path}")
     data, samplerate = sf.read(f'{file_path}')
     new_data = data 
-    st.divider() # Pozioma linia oddzielająca
+    st.divider()
     st.header("3. Kanał Transmisyjny")
 
     attack_type = st.selectbox(
@@ -56,15 +54,22 @@ if uploaded_file is not None:
         attack_params['crop_end_pct'] = crop_range[1]
 
     elif attack_type == "Zmiana głośności":
-            st.write("Głośność:")
-            volume = st.slider("Głośność", min_value=0.0, max_value=100.0, step=5.0)
-            attack_params['volume'] = volume
+        st.write("Głośność:")
+        volume = st.slider("Głośność", min_value=0.0, max_value=100.0, step=5.0)
+        attack_params['volume'] = volume
 
     elif attack_type == "Filtracja":
         filter_type = st.selectbox(
             "Wybierz rodzaj filtru:",
             ["Filtr dolnoprzepustowy", "Filtr górnoprzepustowy", "Filtr pasmowoprzepustowy", "Filtr pasmowozaporowy"])
         attack_params['filter_type'] = filter_type
+        if filter_type == "Filtr dolnoprzepustowy" or filter_type == "Filtr górnoprzepustowy":     
+            frequency = st.slider("Częstotliwość", min_value=1, max_value=100000, step=100)
+            attack_params['frequency'] = frequency
+        elif filter_type == "Filtr pasmowoprzepustowy" or filter_type == "Filtr pasmowozaporowy":
+            frequency_start = st.slider("Częstotliwość - początek pasma", min_value=1, max_value=100000, step=100)
+            attack_params['frequency_start'] = frequency_start
+            frequency_stop = st.slider("Częstotliwość - koniec pasma", min_value=1, max_value=100000, step=100) 
 
     if st.button("Uruchom przetwarzanie"):
         st.info(f"Wybrany atak: {attack_type}")
@@ -98,13 +103,14 @@ if uploaded_file is not None:
 
         elif attack_type == "Filtracja":
             if filter_type == "Filtr dolnoprzepustowy":
-                pass
+                H_fdp = makeFilter(frequency, 'low', samplerate)
+
             elif filter_type == "Filtr górnoprzepustowy":
-                pass
+                H_fgp = makeFilter(frequency, 'high', samplerate)
             elif  filter_type == "Filtr pasmowoprzepustowy":
-                pass
+                H_fpp = makeFilter([frequency_start, frequency_stop], 'bandpass', samplerate)
             elif filter_type == "Filtr pasmowozaporowy":
-                pass
+                H_fpz = makeFilter([frequency_start, frequency_stop], 'bandstop', samplerate)
 
 
         elif attack_type == "Zmiana głośności":
