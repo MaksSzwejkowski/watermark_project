@@ -2,9 +2,8 @@ import streamlit as st
 import os
 import soundfile as sf
 import numpy as np 
-from audio_manipulation import slicing, adding_noise, kompresjaMP3, makeFilter
-
-
+from audio_manipulation import slicing, adding_noise, makeFilter
+from compression import kompresjaAAC, kompresjaMP3, kompresjaOGG
 
 
 SAVE_DIR = "temp_audio"
