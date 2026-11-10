@@ -2,7 +2,7 @@ import streamlit as st
 import os
 import soundfile as sf
 import numpy as np 
-from audio_manipulation import slicing, adding_noise, makeFilter
+from audio_manipulation import slicing, adding_noise, filtering
 from compression import kompresjaAAC, kompresjaMP3, kompresjaOGG
 
 
@@ -63,12 +63,12 @@ if uploaded_file is not None:
             ["Filtr dolnoprzepustowy", "Filtr górnoprzepustowy", "Filtr pasmowoprzepustowy", "Filtr pasmowozaporowy"])
         attack_params['filter_type'] = filter_type
         if filter_type == "Filtr dolnoprzepustowy" or filter_type == "Filtr górnoprzepustowy":     
-            frequency = st.slider("Częstotliwość", min_value=1, max_value=100000, step=100)
+            frequency = st.slider("Częstotliwość", min_value=1, max_value=int(samplerate/2), step=100)
             attack_params['frequency'] = frequency
         elif filter_type == "Filtr pasmowoprzepustowy" or filter_type == "Filtr pasmowozaporowy":
-            frequency_start = st.slider("Częstotliwość - początek pasma", min_value=1, max_value=100000, step=100)
+            frequency_start = st.slider("Częstotliwość - początek pasma", min_value=1, max_value=int(samplerate/2), step=100)
             attack_params['frequency_start'] = frequency_start
-            frequency_stop = st.slider("Częstotliwość - koniec pasma", min_value=1, max_value=100000, step=100) 
+            frequency_stop = st.slider("Częstotliwość - koniec pasma", min_value=1, max_value=int(samplerate/2), step=100) 
 
     if st.button("Uruchom przetwarzanie"):
         st.info(f"Wybrany atak: {attack_type}")
@@ -102,14 +102,13 @@ if uploaded_file is not None:
 
         elif attack_type == "Filtracja":
             if filter_type == "Filtr dolnoprzepustowy":
-                H_fdp = makeFilter(frequency, 'low', samplerate)
-
+                new_data = filtering(new_data, frequency, 'low', samplerate)
             elif filter_type == "Filtr górnoprzepustowy":
-                H_fgp = makeFilter(frequency, 'high', samplerate)
+                new_data = filtering(new_data, frequency, 'high', samplerate)
             elif  filter_type == "Filtr pasmowoprzepustowy":
-                H_fpp = makeFilter([frequency_start, frequency_stop], 'bandpass', samplerate)
+                new_data = filtering(new_data, [frequency_start, frequency_stop], 'bandpass', samplerate)
             elif filter_type == "Filtr pasmowozaporowy":
-                H_fpz = makeFilter([frequency_start, frequency_stop], 'bandstop', samplerate)
+                new_data = filtering(new_data, [frequency_start, frequency_stop], 'bandstop', samplerate)
 
 
         elif attack_type == "Zmiana głośności":

@@ -1,7 +1,6 @@
 import numpy as np 
 import soundfile as sf
-from pydub import AudioSegment
-import scipy
+from scipy import signal
 
 
 def slicing(data, start, end):
@@ -17,9 +16,10 @@ def adding_noise(sample, noise):
     noisy_audio = sample + noise
     return noisy_audio
 
-def makeFilter(freq, btype, fs, order=4):
-    return scipy.signal.butter(order, freq, btype=btype, fs=fs)
-
+def filtering(x, freq, btype, fs, order=4):
+    b, a = signal.butter(order, freq, btype=btype, fs=fs)
+    filtered = signal.lfilter(b, a, x)
+    return filtered
 
 if __name__ == "__main__":
     data, samplerate = sf.read('test.wav')
