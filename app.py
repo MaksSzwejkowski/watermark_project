@@ -83,15 +83,18 @@ if uploaded_file is not None:
         elif attack_type == "Dodanie szumu":
             noise = np.random.normal(0, noise_amplitude, data.shape)
             new_data = adding_noise(new_data, noise)
-
+            sf.write("temp_audio/attacked.wav", new_data, samplerate)
+            
         elif attack_type == "Kompresja":
             if compression_type == "MP3":
-                attacked_audio_mp3 = "temp_audio/attacked.mp3"
-                kompresjaMP3(attacked_audio, attacked_audio_mp3)
+                attacked_audio = "temp_audio/attacked.mp3"
+                kompresjaMP3(uploaded_file, attacked_audio)
             elif compression_type == "AAC":
-                pass
+                attacked_audio = "temp_audio/attacked.aac"
+                kompresjaAAC(uploaded_file, attacked_audio)
             elif compression_type == "OGG":
-                pass
+                attacked_audio = "temp_audio/attacked.ogg"
+                kompresjaOGG(uploaded_file, attacked_audio)
 
         elif attack_type == "Przycinanie":
             start = samplerate * int(crop_range[0])
@@ -99,6 +102,7 @@ if uploaded_file is not None:
             start = max(0, start)
             end = min(len(new_data), end)
             new_data = slicing(new_data, start, end)
+            sf.write("temp_audio/attacked.wav", new_data, samplerate)
 
         elif attack_type == "Filtracja":
             if filter_type == "Filtr dolnoprzepustowy":
@@ -109,10 +113,9 @@ if uploaded_file is not None:
                 new_data = filtering(new_data, [frequency_start, frequency_stop], 'bandpass', samplerate)
             elif filter_type == "Filtr pasmowozaporowy":
                 new_data = filtering(new_data, [frequency_start, frequency_stop], 'bandstop', samplerate)
-
-
+            sf.write("temp_audio/attacked.wav", new_data, samplerate)
+    
         elif attack_type == "Zmiana głośności":
             pass
 
-        sf.write("temp_audio/attacked.wav", new_data, samplerate)
-        st.audio(new_data, sample_rate=samplerate) 
+        st.audio(attacked_audio) 
