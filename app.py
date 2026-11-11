@@ -66,9 +66,11 @@ if uploaded_file is not None:
             frequency = st.slider("Częstotliwość", min_value=1, max_value=int(samplerate/2), step=100)
             attack_params['frequency'] = frequency
         elif filter_type == "Filtr pasmowoprzepustowy" or filter_type == "Filtr pasmowozaporowy":
-            frequency_start = st.slider("Częstotliwość - początek pasma", min_value=1, max_value=int(samplerate/2), step=100)
-            attack_params['frequency_start'] = frequency_start
-            frequency_stop = st.slider("Częstotliwość - koniec pasma", min_value=1, max_value=int(samplerate/2), step=100) 
+            frequency_range = st.slider("Częstotliwość - początek pasma", min_value=1, max_value=int(samplerate/2), value=(100, 1000), step=100)
+            attack_params['frequency_start'] = frequency_range[0]
+            attack_params['frequency_stop'] = frequency_range[1]
+            frequency_start = frequency_range[0]
+            frequency_stop = frequency_range[1]
 
     if st.button("Uruchom przetwarzanie"):
         st.info(f"Wybrany atak: {attack_type}")
