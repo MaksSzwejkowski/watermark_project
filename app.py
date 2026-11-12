@@ -7,6 +7,15 @@ from compression import kompresjaAAC, kompresjaMP3, kompresjaOGG
 from evaluation_metrics import calculate_pesq, calculate_stoi, calculate_visqol
 
 
+def add_options():
+    option = st.session_state.attacks
+    if option != "Brak":
+        st.session_state.chosen_options.append(option)
+
+def delete_option(i):
+    if 0 <= i < len(st.session_state.chosen_options):
+        st.session_state.chosen_options.pop(i)
+
 SAVE_DIR = "temp_audio"
 if not os.path.exists(SAVE_DIR):
     os.makedirs(SAVE_DIR)
@@ -17,23 +26,24 @@ uploaded_file = st.file_uploader("Wybierz plik audio", type=['wav'])
 
 if uploaded_file is not None:
     st.audio(uploaded_file)
-
     file_path = os.path.join(SAVE_DIR, uploaded_file.name)
     with open(file_path, "wb") as f:
-        f.write(uploaded_file.getbuffer())
-    
+        f.write(uploaded_file.getbuffer()) 
     st.success(f"Plik został fizycznie zapisany: {file_path}")
     data, samplerate = sf.read(f'{file_path}')
     new_data = data 
     st.divider()
-    st.header("3. Kanał Transmisyjny")
+    attack_params = {}
 
+    if "chosen_options" not in st.session_state:
+        st.session_state.chosen_options = []
+
+    st.header("3. Kanał Transmisyjny")
     attack_type = st.selectbox(
         "Wybierz rodzaj zniekształcenia sygnału:",
-        ["Brak", "Dodanie szumu", "Kompresja", "Przycinanie", "Zmiana głośności", "Filtracja"]
+        ["Brak", "Dodanie szumu", "Kompresja", "Przycinanie", "Zmiana głośności", "Filtracja"], key="attacks", on_change=add_options
     )
-    attack_params = {}
-    
+ 
     if attack_type == "Dodanie szumu":
         st.write("Parametry szumu:")
         noise_amplitude = st.slider("Amplituda szumu", min_value=0.0, max_value=1.0, value=0.1, step=0.05)
@@ -54,7 +64,7 @@ if uploaded_file is not None:
 
     elif attack_type == "Zmiana głośności":
         st.write("Głośność:")
-        volume = st.slider("Głośność", min_value=0.0, max_value=100.0, step=5.0)
+        volume = st.slider("Głośność", min_value=0.0, max_value=1.0, step=0.05)
         attack_params['volume'] = volume
 
     elif attack_type == "Filtracja":
@@ -71,6 +81,17 @@ if uploaded_file is not None:
             attack_params['frequency_stop'] = frequency_range[1]
             frequency_start = frequency_range[0]
             frequency_stop = frequency_range[1]
+
+    if not st.session_state.chosen_options:
+            st.info("Tor przetwarzania jest pusty")
+    else:
+        st.subheader("Tor przetwarzania")
+        for i, option in enumerate(st.session_state.chosen_options):
+            col1, col2 = st.columns([0.85, 0.15])
+            with col1:
+                st.markdown(f"**{i+1}.** {option}")
+            with col2:
+                st.button("X", key=f"del_{i}", on_click=delete_option, args=(i,))
 
     if st.button("Uruchom przetwarzanie"):
         st.info(f"Wybrany atak: {attack_type}")
