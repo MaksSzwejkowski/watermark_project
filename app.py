@@ -4,6 +4,7 @@ import soundfile as sf
 import numpy as np 
 from audio_manipulation import slicing, adding_noise, filtering, changing_amplitude
 from compression import kompresjaAAC, kompresjaMP3, kompresjaOGG
+from evaluation_metrics import calculate_pesq, calculate_stoi, calculate_visqol
 
 
 SAVE_DIR = "temp_audio"
