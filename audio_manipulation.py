@@ -11,8 +11,8 @@ def changing_amplitude(sample, volume):
     new_audio = sample * volume
     return new_audio
 
-def adding_noise(sample, noise):
-    noise = np.random.normal(0, 0.01, sample.shape)
+def adding_noise(sample, noise_amplitude=0.01):
+    noise = np.random.normal(0, noise_amplitude, sample.shape)
     noisy_audio = sample + noise
     return noisy_audio
 

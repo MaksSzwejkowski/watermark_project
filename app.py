@@ -2,7 +2,7 @@ import streamlit as st
 import os
 import soundfile as sf
 import numpy as np 
-from audio_manipulation import slicing, adding_noise, filtering
+from audio_manipulation import slicing, adding_noise, filtering, changing_amplitude
 from compression import kompresjaAAC, kompresjaMP3, kompresjaOGG
 
 
@@ -13,7 +13,6 @@ if not os.path.exists(SAVE_DIR):
 st.title("System do testowania algorytmów znakowania wodnego fonii")
 st.header("1. Wejście")
 uploaded_file = st.file_uploader("Wybierz plik audio", type=['wav'])
-
 
 if uploaded_file is not None:
     st.audio(uploaded_file)
@@ -83,8 +82,7 @@ if uploaded_file is not None:
             attacked_audio = watermarked_audio
 
         elif attack_type == "Dodanie szumu":
-            noise = np.random.normal(0, noise_amplitude, data.shape)
-            new_data = adding_noise(new_data, noise)
+            new_data = adding_noise(new_data, noise_amplitude)
             sf.write("temp_audio/attacked.wav", new_data, samplerate)
             
         elif attack_type == "Kompresja":
@@ -118,6 +116,7 @@ if uploaded_file is not None:
             sf.write("temp_audio/attacked.wav", new_data, samplerate)
     
         elif attack_type == "Zmiana głośności":
-            pass
+            new_data = changing_amplitude(new_data, volume)
+            sf.write("temp_audio/attacked.wav", new_data, samplerate)
 
-        st.audio(attacked_audio) 
+        st.audio(attacked_audio)
