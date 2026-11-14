@@ -49,9 +49,9 @@ def run_pipline(data, samplerate, pipeline):
             elif filter_type == "Filtr górnoprzepustowy":
                 new_data = filtering(new_data, params["frequency"], 'high', samplerate)
             elif  filter_type == "Filtr pasmowoprzepustowy":
-                new_data = filtering(new_data, [params["frequency_start"], params["frequency_stop"]], 'bandpass', samplerate)
+                new_data = filtering(new_data, [params["freq_start"], params["freq_stop"]], 'bandpass', samplerate)
             elif filter_type == "Filtr pasmowozaporowy":
-                new_data = filtering(new_data, [params["frequency_start"], params["frequency_stop"]], 'bandstop', samplerate)
+                new_data = filtering(new_data, [params["freq_start"], params["freq_stop"]], 'bandstop', samplerate)
     
         elif attack_type == "Zmiana głośności":
             new_data = changing_amplitude(new_data, params["volume"])
