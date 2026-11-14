@@ -280,7 +280,7 @@ def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, outpu
             "score": detection_result.get("score"),
             "embed_result": embed_result,
             "detection_result": detection_result,
-            "normalized_detection": normalized_result
+            "normalized_detection": normalized_result,
             "normalized_detection": normalized_result,
             "saved_marked_path": saved_marked_path,
             "saved_attacked_path": saved_attacked_path
