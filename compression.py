@@ -10,9 +10,4 @@ def kompresjaOGG(plikwav, plikogg):
 
 def kompresjaAAC(plikwav, plikaac):
     audio = AudioSegment.from_wav(plikwav)
-    audio.export(plikaac, format="aac")
-
-plik_wejsciowy = "test.wav"
-plik_wyjsciowy = "test.aac"
-
-kompresjaMP3(plik_wejsciowy, plik_wyjsciowy)
+    audio.export(plikaac, format="adts", codec="aac")
