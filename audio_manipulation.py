@@ -1,6 +1,6 @@
 import numpy as np 
 import soundfile as sf
-from pydub import AudioSegment
+from scipy import signal
 
 
 def slicing(data, start, end):
@@ -11,15 +11,15 @@ def changing_amplitude(sample, volume):
     new_audio = sample * volume
     return new_audio
 
-def adding_noise(sample, noise):
-    noise = np.random.normal(0, 0.01, sample.shape)
+def adding_noise(sample, noise_amplitude=0.01):
+    noise = np.random.normal(0, noise_amplitude, sample.shape)
     noisy_audio = sample + noise
     return noisy_audio
 
-def kompresjaMP3(Plikwav, Plikmp3):
-    audio = AudioSegment.from_wav(Plikwav)
-    audio.export(Plikmp3, format="mp3")
-
+def filtering(x, freq, btype, fs, order=4):
+    b, a = signal.butter(order, freq, btype=btype, fs=fs)
+    filtered = signal.lfilter(b, a, x)
+    return filtered
 
 if __name__ == "__main__":
     data, samplerate = sf.read('test.wav')

@@ -4,6 +4,9 @@ from tempfile import TemporaryDirectory
 import secrets
 
 import soundfile as sf
+from contextlib import nullcontext
+from app_configs import run_pipline
+from uuid import uuid4
 
 from adapters import (
     audioseal_adapter,
@@ -169,6 +172,43 @@ def run_test(input_path, algorithm_name, message_bits=None):
     with TemporaryDirectory() as temp_dir:
         marked_path = Path(temp_dir) / "marked.wav"
 
+
+
+
+
+
+
+
+
+
+
+
+# Główny silnik
+
+def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, output_dir=None):
+    """Wykonuje test watermarkingu z opcjonalnym łańcuchem zniekształceń."""
+
+    audio_info = get_audio_info(input_path)
+
+    saved_marked_path = None
+    saved_attacked_path = None
+
+    if output_dir is None:
+        directory_context = TemporaryDirectory()
+    else:
+        base_dir = Path(output_dir)
+        base_dir.mkdir(parents=True, exist_ok=True)
+
+        run_dir = base_dir / f"{algorithm_name}_{uuid4().hex[:8]}"
+        run_dir.mkdir()
+
+        directory_context = nullcontext(run_dir)
+
+
+    with directory_context as temp_dir:
+        marked_path = Path(temp_dir) / "marked.wav"
+
+        # 1. Osadzenie watermarku
         embed_result = embed_watermark(
             input_path,
             marked_path,
@@ -184,6 +224,41 @@ def run_test(input_path, algorithm_name, message_bits=None):
         original_bits = embed_result["message_bits"]
         detected_bits = detection_result.get("detected_bits")
 
+        if output_dir is not None:
+             saved_marked_path = str(marked_path)
+
+        # 2. Domyślnie analizujemy nagranie bez zniekształceń
+        audio_to_detect = marked_path
+
+        # 3. Zastosowanie zniekształceń (jeżeli zostały wybrane)
+        if pipeline:
+            data, samplerate = sf.read(marked_path)
+
+            attacked_data = run_pipline(
+                data,
+                samplerate,
+                pipeline
+            )
+
+            attacked_path = Path(temp_dir) / "attacked.wav"
+            sf.write(attacked_path, attacked_data, samplerate)
+
+            if output_dir is not None:
+                saved_attacked_path = str(attacked_path)
+
+            audio_to_detect = attacked_path
+
+        # 4. Detekcja watermarku
+        detection_result = detect_watermark(
+            audio_to_detect,
+            algorithm_name
+        )
+
+        # 5. Pobranie bitów wiadomości
+        original_bits = embed_result["message_bits"]
+        detected_bits = detection_result.get("detected_bits")
+
+        # 6. Normalizacja wyników
         normalized_result = normalize_detection(
             algorithm_name,
             detection_result,
@@ -192,6 +267,10 @@ def run_test(input_path, algorithm_name, message_bits=None):
 
         ber = calculate_ber(original_bits, detected_bits)
 
+        # 7. Obliczenie BER
+        ber = calculate_ber(original_bits, detected_bits)
+
+        # 8. Zwrócenie wyników
         return {
             "algorithm": algorithm_name,
             "audio_info": audio_info,
@@ -202,6 +281,9 @@ def run_test(input_path, algorithm_name, message_bits=None):
             "embed_result": embed_result,
             "detection_result": detection_result,
             "normalized_detection": normalized_result
+            "normalized_detection": normalized_result,
+            "saved_marked_path": saved_marked_path,
+            "saved_attacked_path": saved_attacked_path
         }
 
 
@@ -228,3 +310,23 @@ if __name__ == "__main__":
         )
 
         print("Oryginał - message match:", negative["message_match"])
+
+    pipeline = [
+        {
+            "type": "Dodanie szumu",
+            "params": {"noise_amplitude": 0.04}
+        }
+    ]
+
+    result = run_test(
+        "test.wav",
+        "audioseal",
+        pipeline=pipeline,
+        output_dir="wyniki"
+    )
+
+    print("Wysłane:", result["original_bits"])
+    print("Odebrane:", result["detected_bits"])
+    print("BER:", result["ber"])
+    print("Marked:", result["saved_marked_path"])
+    print("Attacked:", result["saved_attacked_path"])
