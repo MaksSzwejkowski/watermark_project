@@ -7,6 +7,7 @@ from audio_manipulation import slicing, adding_noise, filtering, changing_amplit
 from compression import kompresjaAAC, kompresjaMP3, kompresjaOGG
 from evaluation_metrics import calculate_pesq, calculate_stoi, calculate_visqol
 from app_configs import AVAILABLE_BLOCKS, run_pipline
+from engine import run_test, ALGORITHMS
 
 
 if "pipeline" not in st.session_state:
@@ -42,6 +43,12 @@ if uploaded_file is not None:
     data, samplerate = sf.read(f'{file_path}')
     new_data = data.copy() 
     st.divider()
+    st.header("2. Znakowanie wodne")
+
+    algorithm_name = st.selectbox(
+        "Wybierz algorytm:",
+        list(ALGORITHMS.keys())
+    )
 
     st.header("3. Kanał Transmisyjny")
     st.selectbox(
@@ -91,10 +98,24 @@ if uploaded_file is not None:
                 elif params["filter_type"] in ["Filtr pasmowoprzepustowy","Filtr pasmowozaporowy"]: 
                     params["freq_start"], params["freq_stop"] = st.slider("Pasmo częstotliwości", min_value=1, max_value=int(samplerate/2), value=(params.get("freq_start", 1), params.get("freq_stop", 1000)), step=100, key=f"band_{uid}")
                 
-
     if st.button("Uruchom przetwarzanie"):
-        changed_data = run_pipline(new_data, samplerate, st.session_state.pipeline)
-        attacked_audio = "temp_audio/attacked.wav"
-        sf.write("temp_audio/attacked.wav", changed_data, samplerate)
-        st.audio(attacked_audio)
-        #Nad tym watermarked_audio trzeba będzie zarzucić te algorytmy znakowania, to powiedz mi potem kto ma to zrobić
+
+        result = run_test(
+            input_path=file_path,
+            algorithm_name=algorithm_name,
+            pipeline=st.session_state.pipeline,
+            output_dir="wyniki"
+        )
+
+        st.write("BER:", result["ber"])
+        st.write("Oryginalna wiadomość: ", result["original_bits"])
+        st.write("Odebrana wiadomość: ", result["detected_bits"])
+
+        # Odsłuch nagrania ze znakiem wodnym
+        st.subheader("Nagranie ze znakiem wodnym")
+        st.audio(result["saved_marked_path"])
+
+        # Odsłuch nagrania po zniekształceniach
+        if result["saved_attacked_path"] is not None:
+            st.subheader("Nagranie po zniekształceniach")
+            st.audio(result["saved_attacked_path"])
