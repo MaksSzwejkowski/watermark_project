@@ -2,11 +2,8 @@ import streamlit as st
 import os
 import uuid
 import soundfile as sf
-import numpy as np 
-from audio_manipulation import slicing, adding_noise, filtering, changing_amplitude
-from compression import kompresjaAAC, kompresjaMP3, kompresjaOGG
 from evaluation_metrics import calculate_pesq, calculate_stoi, calculate_visqol
-from app_configs import AVAILABLE_BLOCKS, run_pipline
+from app_configs import AVAILABLE_BLOCKS
 from engine import run_test, ALGORITHMS
 
 
@@ -99,23 +96,17 @@ if uploaded_file is not None:
                     params["freq_start"], params["freq_stop"] = st.slider("Pasmo częstotliwości", min_value=1, max_value=int(samplerate/2), value=(params.get("freq_start", 1), params.get("freq_stop", 1000)), step=100, key=f"band_{uid}")
                 
     if st.button("Uruchom przetwarzanie"):
-
         result = run_test(
             input_path=file_path,
             algorithm_name=algorithm_name,
             pipeline=st.session_state.pipeline,
             output_dir="wyniki"
         )
-
         st.write("BER:", result["ber"])
         st.write("Oryginalna wiadomość: ", result["original_bits"])
         st.write("Odebrana wiadomość: ", result["detected_bits"])
-
-        # Odsłuch nagrania ze znakiem wodnym
         st.subheader("Nagranie ze znakiem wodnym")
         st.audio(result["saved_marked_path"])
-
-        # Odsłuch nagrania po zniekształceniach
         if result["saved_attacked_path"] is not None:
             st.subheader("Nagranie po zniekształceniach")
             st.audio(result["saved_attacked_path"])
