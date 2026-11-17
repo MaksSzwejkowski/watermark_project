@@ -161,18 +161,6 @@ def calculate_ber(original_bits, detected_bits):
 
     return errors / len(original_bits)
 
-
-# Główny silnik
-
-def run_test(input_path, algorithm_name, message_bits=None):
-    """Wykonuje pojedynczy test watermarkingu bez zniekształceń."""
-
-    audio_info = get_audio_info(input_path)
-
-    with TemporaryDirectory() as temp_dir:
-        marked_path = Path(temp_dir) / "marked.wav"
-
-
 # Główny silnik
 
 def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, output_dir=None):
