@@ -1,0 +1,15 @@
+# Wersja testowa — Linux x86-64, CPU; na podstawie projekt_audio1.
+name: wm-audioseal
+channels:
+  - conda-forge
+dependencies:
+  - python=3.9
+  - pip
+  - pip:
+      # Dodatkowy indeks jest potrzebny do wariantow +cpu PyTorch.
+      - --extra-index-url https://download.pytorch.org/whl/cpu
+      - torch==2.8.0+cpu
+      - torchaudio==2.8.0+cpu
+      - audioseal==0.2.0
+      - numpy==2.0.2
+      - soundfile==0.13.1

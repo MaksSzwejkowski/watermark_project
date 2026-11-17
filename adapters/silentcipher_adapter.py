@@ -3,8 +3,7 @@ import json
 import subprocess
 from pathlib import Path
 
-
-PYTHON = "/home/vboxuser/anaconda3/envs/projekt_audio5/bin/python"
+PYTHON_COMMAND = ["conda", "run", "-n", "wm-silentcipher", "python"]
 WORKER = Path(__file__).with_name("silentcipher_worker.py")
 
 
@@ -27,7 +26,7 @@ def run_worker(command):
 
 def embed(input_path, output_path, message_bits):
     command = [
-        PYTHON,
+        *PYTHON_COMMAND,
         str(WORKER),
         "embed",
         "--input",
@@ -43,7 +42,7 @@ def embed(input_path, output_path, message_bits):
 
 def detect(input_path):
     command = [
-        PYTHON,
+       *PYTHON_COMMAND,
         str(WORKER),
         "detect",
         "--input",

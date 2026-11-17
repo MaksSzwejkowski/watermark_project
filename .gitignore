@@ -13,3 +13,9 @@ venv/
 # Lokalne ustawienia i sekrety
 .env
 .streamlit/secrets.toml
+
+# Wyniki testów
+wyniki/
+
+# Tymczasowe pliki kompresji
+test.aac

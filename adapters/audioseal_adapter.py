@@ -4,13 +4,13 @@ from pathlib import Path
 
 
 
-PYTHON = "/home/vboxuser/anaconda3/envs/projekt_audio1/bin/python"
+PYTHON_COMMAND = ["conda", "run", "-n", "wm-audioseal", "python"]
 WORKER = Path(__file__).with_name("audioseal_worker.py")
 
 
 def detect(input_path):
     command = [
-        PYTHON,
+        *PYTHON_COMMAND,
         str(WORKER),
         "detect",
         "--input",
@@ -29,7 +29,7 @@ def detect(input_path):
 
 def embed(input_path, output_path, message_bits):
     command = [
-        PYTHON,
+        *PYTHON_COMMAND,
         str(WORKER),
         "embed",
         "--input",

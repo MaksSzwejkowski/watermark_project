@@ -4,11 +4,18 @@ import json
 import subprocess
 import sys
 import wave
+import os
+import shutil
 from pathlib import Path
 
+AUDIOWMARK = (
+    os.environ.get("AUDIOWMARK_BIN")
+    or shutil.which("audiowmark")
+    or str(Path.home() / "audiowmark" / "src" / "audiowmark")
+)
 
 MESSAGE_LENGTH = 128
-AUDIOWMARK = "/home/vboxuser/audiowmark/src/audiowmark"
+
 
 
 def bits_to_hex(message_bits):

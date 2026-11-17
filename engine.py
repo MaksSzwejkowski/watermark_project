@@ -173,16 +173,6 @@ def run_test(input_path, algorithm_name, message_bits=None):
         marked_path = Path(temp_dir) / "marked.wav"
 
 
-
-
-
-
-
-
-
-
-
-
 # Główny silnik
 
 def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, output_dir=None):

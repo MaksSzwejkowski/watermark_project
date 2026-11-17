@@ -1,0 +1,15 @@
+# Wersja testowa — Linux x86-64, CPU; na podstawie projekt_audio4.
+name: wm-wavmark
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cpu
+      - torch==2.0.0+cpu
+      - torchaudio==2.0.0+cpu
+      - wavmark==0.0.3
+      - numpy==1.26.4
+      - librosa==0.11.0
+      - soundfile==0.13.1
