@@ -115,7 +115,7 @@ Open the local address displayed by Streamlit, typically `http://localhost:8501`
 
 1. Upload a WAV recording.
 2. Select one of the four watermarking algorithms.
-3. Optionally add distortion blocks. Available operations include noise, volume adjustment, filtering, trimming, and MP3/AAC/OGG compression.
+3. Optionally add distortion blocks. Available operations include noise, volume adjustment, filtering, cropping, and MP3/AAC/OGG compression.
 4. Arrange and configure the blocks in the order in which they should be applied.
 5. Select **Uruchom przetwarzanie** to run the test.
 
@@ -130,7 +130,7 @@ watermark_project/
 ├── app.py                  # Streamlit interface
 ├── engine.py               # Test workflow, detection results and BER
 ├── app_configs.py          # Distortion pipeline
-├── audio_manipulation.py   # Noise, volume, filtering and trimming
+├── audio_manipulation.py   # Noise, volume, filtering and cropping
 ├── compression.py          # MP3, AAC and OGG conversion
 ├── evaluation_metrics.py   # Audio quality/intelligibility functions
 ├── adapters/               # Algorithm adapters and worker scripts
