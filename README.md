@@ -3,6 +3,9 @@
 A Python application for testing and comparing audio watermarking algorithms. It embeds a binary message in an audio recording, optionally applies signal distortions, and checks whether the message can still be recovered.
 
 The application is part of an engineering thesis project. It provides a common test workflow for algorithms with different dependencies and message lengths; it does not implement the watermarking methods themselves.
+## Authors
+
+Maksymilian Szwejkowski and Michał Bagiński
 
 ## Supported algorithms
 
@@ -157,7 +160,3 @@ Run this command from the activated `wm-app` environment.
 **FFmpeg or compression errors** — Confirm that the application was started from `wm-app` and that `ffmpeg -version` works in that environment.
 
 **Model download errors** — Some models may need to download weights on first use. Check the network connection and the error output of the corresponding worker.
-
-## Authors
-
-Maksymilian Szwejkowski and Michał Bagiński
