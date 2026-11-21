@@ -1,6 +1,7 @@
 import pesq
 from  pystoi import stoi 
 from visqol import VisqolApi
+import numpy as np 
 
 def calculate_stoi(original, attacked, samplerate):
     stoi_score = stoi(original, attacked, samplerate)
@@ -9,6 +10,27 @@ def calculate_stoi(original, attacked, samplerate):
 def calculate_pesq(samplerate, original, attacked): 
     pesq_score = pesq(samplerate, original, attacked)
     return pesq_score
+
+def calculate_SISNR(original, attacked, eps):
+    original = original - np.mean(original)
+    attacked = attacked - np.mean(attacked)
+    dot = np.sum(attacked * original)
+    s_original_energy = np.sum(original**2) + eps
+    s_original = (dot/s_original_energy) * original
+    e_noise = attacked - s_original
+    si_snr = 10*np.log10((np.sum(s_original**2) + eps)/(np.sum(e_noise**2) + eps))
+    return float(si_snr)
+
+def calculate_SNR(original, attacked):
+    original = np.asarray(original, dtype=np.float64)
+    attacked = np.asarray(attacked, dtype=np.float64)
+    noise = attacked - original
+    signal_power = np.sum(original ** 2)
+    noise_power = np.sum(noise ** 2)
+    if noise_power == 0:
+        return float('inf')
+    snr = 10 * np.log10(signal_power / noise_power)      
+    return snr
 
 def calculate_visqol(original, attacked):
     api = VisqolApi()
