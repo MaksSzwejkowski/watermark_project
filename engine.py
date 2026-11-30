@@ -1,12 +1,11 @@
-
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import secrets
-
 import soundfile as sf
 from contextlib import nullcontext
 from app_configs import run_pipline
 from uuid import uuid4
+from evaluation_metrics import calculate_pesq, calculate_stoi, calculate_visqol, calculate_SISNR, calculate_SNR
 
 from adapters import (
     audioseal_adapter,
@@ -14,9 +13,6 @@ from adapters import (
     silentcipher_adapter,
     audiowmark_adapter,
 )
-
-
-# Konfiguracja algorytmów
 
 ALGORITHMS = {
     "audioseal": {"message_length": 16},
@@ -92,7 +88,7 @@ def get_audio_info(input_path):
 # Watermarking
 
 def embed_watermark(input_path, output_path, algorithm_name, message_bits=None):
-    """Osadza watermark i zwraca wynik adaptera."""
+    #Osadza watermark i zwraca wynik adaptera
 
     adapter = get_adapter(algorithm_name)
 
@@ -108,7 +104,7 @@ def embed_watermark(input_path, output_path, algorithm_name, message_bits=None):
 
 
 def detect_watermark(audio_path, algorithm_name):
-    """Wykonuje detekcję watermarku."""
+    #Wykonuje detekcję watermarku
 
     adapter = get_adapter(algorithm_name)
     detection_result = adapter.detect(audio_path)
@@ -117,7 +113,7 @@ def detect_watermark(audio_path, algorithm_name):
 
 
 def normalize_detection(algorithm_name, detection_result, expected_bits=None):
-    """Ujednolica wynik detekcji różnych algorytmów."""
+    #Ujednolica wynik detekcji różnych algorytmów
 
     detected_bits = detection_result.get("detected_bits")
 
@@ -142,7 +138,7 @@ def normalize_detection(algorithm_name, detection_result, expected_bits=None):
 # Metryki
 
 def calculate_ber(original_bits, detected_bits):
-    """Oblicza Bit Error Rate. Zwraca None przy braku detekcji."""
+    #Oblicza Bit Error Rate. Zwraca None przy braku detekcji.
 
     if detected_bits is None:
         return None
@@ -164,10 +160,9 @@ def calculate_ber(original_bits, detected_bits):
 # Główny silnik
 
 def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, output_dir=None):
-    """Wykonuje test watermarkingu z opcjonalnym łańcuchem zniekształceń."""
+    #Wykonuje test watermarkingu z opcjonalnym łańcuchem zniekształceń.
 
     audio_info = get_audio_info(input_path)
-
     saved_marked_path = None
     saved_attacked_path = None
 
@@ -208,7 +203,6 @@ def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, outpu
         # 2. Domyślnie analizujemy nagranie bez zniekształceń
         audio_to_detect = marked_path
 
-        # 3. Zastosowanie zniekształceń (jeżeli zostały wybrane)
         if pipeline:
             data, samplerate = sf.read(marked_path)
 
@@ -223,7 +217,6 @@ def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, outpu
 
             if output_dir is not None:
                 saved_attacked_path = str(attacked_path)
-
             audio_to_detect = attacked_path
 
         # 4. Detekcja watermarku
@@ -244,21 +237,24 @@ def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, outpu
         )
 
         ber = calculate_ber(original_bits, detected_bits)
-
-        # 7. Obliczenie BER
-        ber = calculate_ber(original_bits, detected_bits)
-
+        snr = calculate_SNR(data, attacked_data)
+        pesq = calculate_pesq(samplerate, data, attacked_data)
+        si_snr = calculate_SISNR(data, attacked_data, eps=1e-8)
+        stoi = calculate_stoi(data, attacked_data, samplerate)
         # 8. Zwrócenie wyników
         return {
             "algorithm": algorithm_name,
             "audio_info": audio_info,
             "original_bits": original_bits,
             "detected_bits": detected_bits,
-            "ber": ber,
+            "BER": ber,
+            "SNR": snr,
+            "SISNR": si_snr,
+            "PESQ": pesq,
+            "STOI": stoi,
             "score": detection_result.get("score"),
             "embed_result": embed_result,
             "detection_result": detection_result,
-            "normalized_detection": normalized_result,
             "normalized_detection": normalized_result,
             "saved_marked_path": saved_marked_path,
             "saved_attacked_path": saved_attacked_path
@@ -305,6 +301,6 @@ if __name__ == "__main__":
 
     print("Wysłane:", result["original_bits"])
     print("Odebrane:", result["detected_bits"])
-    print("BER:", result["ber"])
+    print("BER:", result["BER"])
     print("Marked:", result["saved_marked_path"])
     print("Attacked:", result["saved_attacked_path"])

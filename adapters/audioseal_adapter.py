@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 
-PYTHON_COMMAND = ["conda", "run", "-n", "wm-audioseal", "python"]
+PYTHON_COMMAND = [r"C:\anaconda\envs\wm-audioseal\python.exe"]
 WORKER = Path(__file__).with_name("audioseal_worker.py")
 
 

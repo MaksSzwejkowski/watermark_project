@@ -8,7 +8,7 @@ def calculate_stoi(original, attacked, samplerate):
     return stoi_score
 
 def calculate_pesq(samplerate, original, attacked): 
-    pesq_score = pesq(samplerate, original, attacked)
+    pesq_score = pesq.pesq(samplerate, original, attacked)
     return pesq_score
 
 def calculate_SISNR(original, attacked, eps):

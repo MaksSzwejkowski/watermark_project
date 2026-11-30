@@ -2,7 +2,6 @@ import streamlit as st
 import os
 import uuid
 import soundfile as sf
-from evaluation_metrics import calculate_pesq, calculate_stoi, calculate_visqol
 from app_configs import AVAILABLE_BLOCKS
 from engine import run_test, ALGORITHMS
 
@@ -102,7 +101,11 @@ if uploaded_file is not None:
             pipeline=st.session_state.pipeline,
             output_dir="wyniki"
         )
-        st.write("BER:", result["ber"])
+        st.write("BER:", result["BER"])
+        st.write(f"SNR: {result["SNR"]:.3f}")
+        st.write(f"PESQ: {result["PESQ"]:.3f}")
+        st.write(f"SI-SNR: {result["SISNR"]:.3f}")
+        st.write(f"STOI: {result["STOI"]:.3f}")
         st.write("Oryginalna wiadomość: ", result["original_bits"])
         st.write("Odebrana wiadomość: ", result["detected_bits"])
         st.subheader("Nagranie ze znakiem wodnym")
