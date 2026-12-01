@@ -106,8 +106,9 @@ if uploaded_file is not None:
         st.write(f"PESQ: {result["PESQ"]:.3f}")
         st.write(f"SI-SNR: {result["SISNR"]:.3f}")
         st.write(f"STOI: {result["STOI"]:.3f}")
-        st.write("Oryginalna wiadomość: ", result["original_bits"])
-        st.write("Odebrana wiadomość: ", result["detected_bits"])
+        st.code(
+        f"Oryginalna wiadomość: {result['original_bits']:^16}\n"
+        f"Odebrana wiadomość:   {result['detected_bits']:^16}")
         st.subheader("Nagranie ze znakiem wodnym")
         st.audio(result["saved_marked_path"])
         if result["saved_attacked_path"] is not None:
