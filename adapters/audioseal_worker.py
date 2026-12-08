@@ -5,15 +5,13 @@ import torchaudio
 import torch
 from pathlib import Path
 from audioseal import AudioSeal
+from contextlib import redirect_stdout
 
 SAMPLE_RATE = 16000
-DURATION = 4.0
 MESSAGE_LENGTH = 16
 
 
 class wav:
-    """Small concrete WAV adapter used by the AudioSeal worker."""
-
     @staticmethod
     def load(input_path):
         path = Path(input_path)
@@ -37,27 +35,10 @@ class wav:
 
 
 def load_audio(input_path):
-    # 1. Wczytanie nagrania
-    audio, sr = wav.load(input_path)
-
-    # Sprawdzenie długości i liczby kanałów
-    if audio.shape[-1] < int(sr * DURATION):
-        raise ValueError("Nagranie musi mieć co najmniej 4 sekundy")
-
-    if audio.shape[0] != 1:
-        raise ValueError("Na razie obsługujemy tylko nagrania mono")
-
-    # 2. Wybranie pierwszych 4 sekund
-    audio = audio[:, :int(sr * DURATION)]
-
-    # 3. Resampling do 16 kHz
-    audio = torchaudio.functional.resample(audio, sr, SAMPLE_RATE)
-
-    # 4. Dodanie wymiaru batch
-    audio = audio.unsqueeze(0)
-
-    return audio, SAMPLE_RATE
-
+    audio, samplerate = wav.load(input_path)
+    if audio.shape[-1] == 0 or not torch.isfinite(audio).all():
+        raise ValueError("Nagranie musi zawierać poprawne próbki.")
+    return audio, samplerate
 
 def load_generator():
     gen = AudioSeal.load_generator("audioseal_wm_16bits").eval()
@@ -70,95 +51,68 @@ def load_detector():
 
 
 def embed(input_path, output_path, message_bits):
+    if len(message_bits) != MESSAGE_LENGTH or any(bit not in "01" for bit in message_bits):
+        raise ValueError("AudioSeal wymaga 16 bitów (0 i 1).")
 
-    # 1. Walidacja wiadomości
-    if len(message_bits) != MESSAGE_LENGTH:
-        raise ValueError("Wiadomość musi mieć 16 bitów")
-
-    if not all(bit in "01" for bit in message_bits):
-        raise ValueError("Wiadomość może zawierać wyłącznie 0 i 1")
-
-    # 2. Sprawdzenie pliku wynikowego
     output = Path(output_path)
-
     if output.exists():
         raise FileExistsError(f"Plik już istnieje: {output}")
 
-    # 3. Wczytanie nagrania
-    wav, sr = load_audio(input_path)
+    audio, input_rate = load_audio(input_path)
+    active = audio.ne(0).any(dim=1)
 
-    # 4. Przygotowanie wiadomości jako tensora
-    message = torch.tensor(
-        [[int(bit) for bit in message_bits]],
-        dtype=torch.long
-    )
+    if active.any():
+        with redirect_stdout(sys.stderr), torch.no_grad():
+            generator = load_generator()
+            working = torchaudio.functional.resample(
+                audio[active], input_rate, SAMPLE_RATE
+            )
+            message = torch.tensor([int(bit) for bit in message_bits], dtype=torch.long)
+            watermark = generator.get_watermark(
+                working.unsqueeze(1), sample_rate=SAMPLE_RATE, message=message
+            ).squeeze(1)
+            watermark = torchaudio.functional.resample(
+                watermark, SAMPLE_RATE, input_rate
+            )
+            audio[active] = audio[active] + watermark[..., :audio.shape[-1]]
 
-    # 5. Załadowanie generatora
-    generator = load_generator()
-
-    # 6. Wygenerowanie i osadzenie watermarku
-    with torch.no_grad():
-        watermark = generator.get_watermark(
-            wav,
-            sample_rate=sr,
-            message=message
-        )
-
-        marked = wav + watermark
-
-    # 7. Przygotowanie do zapisu WAV
-    audio_to_save = marked.squeeze(0).clamp(-1, 1)
-
-    # 8. Zapis WAV PCM16
-    torchaudio.save(
-    str(output),
-    audio_to_save,
-    sr,
-    encoding="PCM_S",
-    bits_per_sample=16
-    )
-    # 9. Zwrócenie informacji o wyniku
+    wav.save(output, audio, input_rate)
     return {
         "operation": "embed",
         "output_path": str(output.resolve()),
-        "sample_rate": sr,
-        "message_bits": message_bits
+        "sample_rate": input_rate,
+        "message_bits": message_bits,
     }
 
 
 def detect(input_path):
-    # 1. Wczytaj nagranie
-    wav, sr = load_audio(input_path)
+    audio, input_rate = load_audio(input_path)
+    active = audio.ne(0).any(dim=1)
+    bits = None
+    score = None
 
-    # 2. Załaduj detektor
-    detector = load_detector()
+    if active.any():
+        with redirect_stdout(sys.stderr), torch.no_grad():
+            detector = load_detector()
+            working = torchaudio.functional.resample(
+                audio[active], input_rate, SAMPLE_RATE
+            )
+            scores, decoded = detector.detect_watermark(
+                working.unsqueeze(1), sample_rate=SAMPLE_RATE
+            )
 
-    # 3. W bloku torch.no_grad() wykonaj detekcję
-    with torch.no_grad():
-        score, decoded = detector.detect_watermark(
-            wav,
-            sample_rate=sr
-        )
+        channel = int(scores.argmax().item())
+        score = scores[channel].item()
+        decoded_bits = decoded[channel].tolist()
+        if len(decoded_bits) != MESSAGE_LENGTH:
+            raise ValueError("Niepoprawna liczba odczytanych bitów.")
+        bits = "".join(str(int(bit)) for bit in decoded_bits)
 
-    # 4. Zamień odczytane bity na ciąg znaków
-    decoded = decoded.detach().cpu().reshape(-1)
-    if decoded.numel() != MESSAGE_LENGTH:
-        raise ValueError("Niepoprawna liczba odczytanych bitów")
-
-    bits = "".join(
-        "1" if bit >= 0.5 else "0"
-        for bit in decoded[:MESSAGE_LENGTH]
-    )
-
-    if torch.is_tensor(score):
-        score = score.detach().cpu().item()
-
-    # 5. Zwróć wynik
     return {
         "operation": "detect",
         "detected_bits": bits,
         "score": score,
-        "sample_rate": sr
+        "sample_rate": input_rate,
     }
 
 

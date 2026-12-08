@@ -1,5 +1,7 @@
 import streamlit as st
-import os
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import uuid
 import soundfile as sf
 from app_configs import AVAILABLE_BLOCKS
@@ -22,22 +24,28 @@ def add_options():
 def delete_option(step_id):
     st.session_state.pipeline =[step for step in st.session_state.pipeline if step["id"]!=step_id]
 
-SAVE_DIR = "temp_audio"
-if not os.path.exists(SAVE_DIR):
-    os.makedirs(SAVE_DIR)
-
 st.title("System do testowania algorytmów znakowania wodnego fonii")
 st.header("1. Wejście")
-uploaded_file = st.file_uploader("Wybierz plik audio", type=['wav'])
+
+source = st.radio("Źródło nagrania", ["Plik WAV", "Mikrofon"], horizontal=True)
+
+if source == "Mikrofon":
+    uploaded_file = st.audio_input("Nagraj dźwięk", sample_rate=16000)
+else:
+    uploaded_file = st.file_uploader("Wybierz plik audio", type=["wav"])
 
 if uploaded_file is not None:
-    st.audio(uploaded_file)
-    file_path = os.path.join(SAVE_DIR, uploaded_file.name)
-    with open(file_path, "wb") as f:
-        f.write(uploaded_file.getbuffer()) 
-    st.success(f"Plik został fizycznie zapisany: {file_path}")
-    data, samplerate = sf.read(f'{file_path}')
-    new_data = data.copy() 
+    try:
+        audio_info = sf.info(BytesIO(uploaded_file.getbuffer()))
+        if audio_info.format not in {"WAV", "WAVEX"} or audio_info.frames == 0:
+            raise ValueError("Nagranie musi być niepustym plikiem WAV.")
+    except (RuntimeError, ValueError) as exc:
+        st.error(f"Nie można wczytać nagrania. {exc}")
+        st.stop()
+
+    samplerate = audio_info.samplerate
+    st.audio(uploaded_file, format="audio/wav")
+    st.caption(f"Długość {audio_info.duration:.2f} s · {samplerate} Hz")
     st.divider()
     st.header("2. Znakowanie wodne")
 
@@ -45,7 +53,6 @@ if uploaded_file is not None:
         "Wybierz algorytm:",
         list(ALGORITHMS.keys())
     )
-
     st.header("3. Kanał Transmisyjny")
     st.selectbox(
         "Wybierz rodzaj zniekształcenia sygnału:",
@@ -76,10 +83,14 @@ if uploaded_file is not None:
                             ["MP3", "AAC", "OGG"], key=f"compression_{uid}")
 
             elif attack_type == "Przycinanie":
-                st.write("Parametry przycięcia:")
-                total_duration = int(len(data)/samplerate)
-                params["crop_range"] = st.slider("Zachowaj fragment", min_value=0, max_value=total_duration, value=(params.get("crop_range", (0, total_duration))), step=1, key=f'crop_{uid}')
-
+                params["crop_range"] = st.slider(
+                    "Zachowaj fragment (s)",
+                    min_value=0.0,
+                    max_value=audio_info.duration,
+                    value=(0.0, audio_info.duration),
+                    step=min(0.01, audio_info.duration),
+                    key=f"crop_{uid}_{uploaded_file.file_id}",
+                )
             elif attack_type == "Zmiana głośności":
                 st.write("Głośność:")
                 params["volume"] = st.slider("Głośność", min_value=0.0, max_value=1.0, value=params.get("volume"), step=0.05, key=f"vol_{uid}")
@@ -95,21 +106,36 @@ if uploaded_file is not None:
                     params["freq_start"], params["freq_stop"] = st.slider("Pasmo częstotliwości", min_value=1, max_value=int(samplerate/2), value=(params.get("freq_start", 1), params.get("freq_stop", 1000)), step=100, key=f"band_{uid}")
                 
     if st.button("Uruchom przetwarzanie"):
-        result = run_test(
-            input_path=file_path,
-            algorithm_name=algorithm_name,
-            pipeline=st.session_state.pipeline,
-            output_dir="wyniki"
-        )
-        st.write("BER:", result["BER"])
-        st.write(f"SNR: {result["SNR"]:.3f}")
-        st.write(f"PESQ: {result["PESQ"]:.3f}")
-        st.write(f"SI-SNR: {result["SISNR"]:.3f}")
-        st.write(f"STOI: {result["STOI"]:.3f}")
-        st.write(f"ViSQOL: {result["ViSQOL"]:.3f}")
+        with st.spinner("Przetwarzanie nagrania…"), TemporaryDirectory() as temp_dir:
+            file_path = Path(temp_dir) / "input.wav"
+            file_path.write_bytes(uploaded_file.getbuffer())
+
+            result = run_test(
+                input_path=file_path,
+                algorithm_name=algorithm_name,
+                pipeline=st.session_state.pipeline,
+                output_dir="wyniki",
+            )
+
+        ber = result["BER"]
+        st.write("BER:", "Brak odczytu" if ber is None else ber)
+
+        for key, label in (
+            ("SNR", "SNR"),
+            ("PESQ", "PESQ"),
+            ("SISNR", "SI-SNR"),
+            ("STOI", "STOI"),
+            ("ViSQOL", "ViSQOL"),
+        ):
+            value = result[key]
+            display_value = "—" if value is None else f"{value:.3f}"
+            st.write(f"{label}: {display_value}")
+
+        detected_bits = result["detected_bits"] or "Brak odczytu"
         st.code(
-        f"Oryginalna wiadomość: {result['original_bits']:^16}\n"
-        f"Odebrana wiadomość:   {result['detected_bits']:^16}")
+            f"Oryginalna wiadomość: {result['original_bits']}\n"
+            f"Odebrana wiadomość:   {detected_bits}"
+        )
         st.subheader("Nagranie ze znakiem wodnym")
         st.audio(result["saved_marked_path"])
         if result["saved_attacked_path"] is not None:

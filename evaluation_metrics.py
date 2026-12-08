@@ -7,10 +7,16 @@ def calculate_stoi(original, attacked, samplerate):
     stoi_score = stoi(original, attacked, samplerate)
     return stoi_score
 
-def calculate_pesq(samplerate, original, attacked): 
-    pesq_score = pesq.pesq(samplerate, original, attacked)
-    return pesq_score
+def calculate_pesq(samplerate, original, attacked):
+    if samplerate != 16000:
+        original = librosa.resample(
+            original, orig_sr=samplerate, target_sr=16000
+        )
+        attacked = librosa.resample(
+            attacked, orig_sr=samplerate, target_sr=16000
+        )
 
+    return pesq.pesq(16000, original, attacked, mode="wb")
 def calculate_SISNR(original, attacked, eps):
     original = original - np.mean(original)
     attacked = attacked - np.mean(attacked)

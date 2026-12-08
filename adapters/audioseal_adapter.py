@@ -3,8 +3,7 @@ import subprocess
 from pathlib import Path
 
 
-
-PYTHON_COMMAND = [r"C:\anaconda\envs\wm-audioseal\python.exe"]
+PYTHON_COMMAND = ["conda", "run", "-n", "wm-audioseal", "python"]
 WORKER = Path(__file__).with_name("audioseal_worker.py")
 
 

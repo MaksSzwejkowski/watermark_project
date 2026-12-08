@@ -1,11 +1,13 @@
 # Audio Watermarking Test System
 
-A Python application for testing and comparing audio watermarking algorithms. It embeds a binary message in an audio recording, optionally applies signal distortions, and checks whether the message can still be recovered.
+A Python application for testing and comparing audio watermarking algorithms. It embeds a binary message in an audio recording, applies optional signal distortions, and checks whether the message can be recovered.
 
-The application is part of an engineering thesis project. It provides a common test workflow for algorithms with different dependencies and message lengths; it does not implement the watermarking methods themselves.
+The application was developed as part of an engineering thesis project. It provides a common testing workflow for existing watermarking methods.
+
 ## Authors
 
 Maksymilian Szwejkowski and Michał Bagiński
+
 
 ## Supported algorithms
 
@@ -16,147 +18,157 @@ Maksymilian Szwejkowski and Michał Bagiński
 | [SilentCipher](https://github.com/sony/silentcipher) | 40 bits | Neural network |
 | [audiowmark](https://github.com/swesterfeld/audiowmark) | 128 bits | Patchwork-based signal processing |
 
-Each algorithm runs through an adapter and a separate worker. The workers return results to the main application as JSON. Separate Conda environments are used because the algorithms require different versions of Python and PyTorch.
-
-## Requirements
-
-The setup below has been tested on **Ubuntu 24.04 (x86-64, CPU-only)**. It requires:
-
-- Git
-- Miniconda or Anaconda, with `conda` available in the terminal
-- An internet connection during installation and, potentially, the first model load
-- Build tools and development libraries for audiowmark (see below)
-
-A dedicated GPU is not required for the configurations provided here.
-
-**Windows:** The recommended starting point is Ubuntu 24.04 under WSL2, followed by the Linux instructions below. This route and native Windows execution have not yet been validated end-to-end. In particular, audiowmark does not officially support native Windows builds.
-
 ## Installation
 
-### 1. Get the source code
+The setup has been tested on Ubuntu 24.04 LTS (x86-64), both in VirtualBox and under WSL2 on Windows 11. All four algorithms passed embedding and detection tests without distortions (BER = 0). A dedicated GPU is not required. Internet access is needed for installation and the initial download of model weights.
 
-Clone the repository (or download and extract its ZIP archive), then open a terminal in the project root. Replace `<repository-url>` with the clone URL from GitHub:
+### 1. Set up Ubuntu (Windows users only)
+
+Open PowerShell as administrator and run:
+
+```powershell
+wsl --install -d Ubuntu-24.04
+```
+
+Restart Windows if prompted. Open Ubuntu and create a Linux username and password when requested. To check the WSL version and launch Ubuntu from PowerShell:
+
+```powershell
+wsl --list --verbose
+wsl -d Ubuntu-24.04
+```
+
+Ubuntu should use WSL version 2. See the [official WSL installation guide](https://learn.microsoft.com/en-us/windows/wsl/install) if necessary.
+
+All remaining commands must be run in the Ubuntu terminal. Keep the project in the Linux home directory (`~`), rather than under `/mnt/c/`.
+
+### 2. Install system dependencies and Conda
 
 ```bash
-git clone <repository-url>
+sudo apt update
+sudo apt install -y \
+  git wget curl build-essential ffmpeg \
+  autoconf automake libtool autoconf-archive pkg-config gettext \
+  libfftw3-dev libsndfile1-dev libgcrypt20-dev \
+  libzita-resampler-dev libmpg123-dev
+```
+
+System-wide FFmpeg makes it available to the workers as well as the application. The remaining build dependencies are needed for audiowmark and Python packages that require compilation.
+
+If Conda is not already installed, download [Miniconda for Linux x86-64](https://docs.conda.io/projects/conda/en/stable/user-guide/install/linux.html):
+
+```bash
+cd ~
+wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh
+bash Miniconda3-latest-Linux-x86_64.sh
+```
+
+Review and accept the license terms, keep the default installation path, and allow the installer to initialize Conda. Then run:
+
+```bash
+source ~/.bashrc
+conda --version
+```
+
+### 3. Clone the repository
+
+```bash
+cd ~
+git clone https://github.com/MaksSzwejkowski/watermark_project.git
 cd watermark_project
 ```
 
-If you downloaded a ZIP archive, open the extracted directory instead. All commands in this README assume that the current directory contains `app.py` and the `environments/` folder.
+If the repository is private, an HTTPS clone requires authorized access, for example a GitHub personal access token with repository Contents read permission. Use the token instead of your GitHub password when prompted. Alternatively, download and extract the repository archive and open the project directory.
 
-### 2. Create the Conda environments
+### 4. Create the Conda environments
 
-The project uses four environment definitions in `environments/`:
+From the project directory:
 
 ```bash
 conda env create -f environments/app.yml
 conda env create -f environments/audioseal.yml
 conda env create -f environments/wavmark.yml
 conda env create -f environments/silentcipher.yml
+conda env list
 ```
 
-This creates `wm-app`, `wm-audioseal`, `wm-wavmark`, and `wm-silentcipher`. The environment files install the required Python versions and packages, including CPU builds of PyTorch. The application environment also includes FFmpeg for audio compression.
+These files create `wm-app`, `wm-audioseal`, `wm-wavmark`, and `wm-silentcipher`, with the required Python versions and CPU builds of PyTorch. Separate environments avoid dependency conflicts between algorithms.
 
-The environments are created locally; they are not stored in the repository. Installation may take some time, particularly when downloading PyTorch.
+### 5. Build and install audiowmark
 
-You can check the installations with:
-
-```bash
-conda run -n wm-audioseal python -c "import audioseal, torch; print(torch.__version__)"
-conda run -n wm-wavmark python -c "import wavmark, torch; print(torch.__version__)"
-conda run -n wm-silentcipher python -c "import silentcipher, torch; print(torch.__version__)"
-conda run -n wm-app python -c "import streamlit, soundfile, librosa; print('OK')"
-```
-
-### 3. Install audiowmark
-
-Unlike the other algorithms, audiowmark is a standalone executable. It is not installed by the Conda environment files.
-
-On Ubuntu, install its build dependencies and compile it from the [upstream source](https://github.com/swesterfeld/audiowmark):
+Unlike the neural algorithms, audiowmark is a standalone C++ executable and must be installed separately. Build it from the [upstream repository](https://github.com/swesterfeld/audiowmark):
 
 ```bash
-sudo apt update
-sudo apt install -y \
-  git build-essential autoconf automake libtool autoconf-archive \
-  pkg-config gettext libfftw3-dev libsndfile1-dev \
-  libgcrypt20-dev libzita-resampler-dev libmpg123-dev
-
-git clone https://github.com/swesterfeld/audiowmark.git ../audiowmark
-cd ../audiowmark
+cd ~
+git clone https://github.com/swesterfeld/audiowmark.git
+cd audiowmark
 ./autogen.sh
 make
 sudo make install
-cd -
-```
-
-Verify that the executable is available:
-
-```bash
 command -v audiowmark
+audiowmark --version
 ```
 
-A standard installation usually returns `/usr/local/bin/audiowmark`.
+The standard installation places the executable in `/usr/local/bin/audiowmark`. The worker finds it through `PATH`. For a custom location, set `AUDIOWMARK_BIN` to the executable's absolute path before starting the application.
 
-The worker first checks the `AUDIOWMARK_BIN` environment variable and then searches `PATH`. If necessary, point it to a custom executable:
-
-```bash
-export AUDIOWMARK_BIN=/path/to/audiowmark
-```
-
-### 4. Run the application
-
-From the project root:
+### 6. Run the application
 
 ```bash
+cd ~/watermark_project
 conda activate wm-app
 streamlit run app.py
 ```
 
-Open the local address displayed by Streamlit, typically `http://localhost:8501`.
+If Streamlit asks for an email address on first launch, leave it blank and press Enter. Open [http://localhost:8501](http://localhost:8501) in your browser. On Windows, use your regular Windows browser. Keep the terminal running while using the application.
 
-## Using the application
+## Usage
 
-1. Upload a WAV recording.
-2. Select one of the four watermarking algorithms.
-3. Optionally add distortion blocks. Available operations include noise, volume adjustment, filtering, cropping, and MP3/AAC/OGG compression.
-4. Arrange and configure the blocks in the order in which they should be applied.
-5. Select **Uruchom przetwarzanie** to run the test.
+1. Upload a WAV recording and select a watermarking algorithm.
+2. Optionally configure a sequence of distortions, such as noise, filtering, volume adjustment, trimming or compression (MP3, AAC, OGG).
+3. Click **Uruchom przetwarzanie** to run the test.
+4. Inspect the recovered message and BER, and listen to the processed recordings.
 
-The application embeds a randomly generated binary message, applies the selected processing steps, and attempts to recover that message. It displays the original and recovered bit strings, the bit error rate (BER), and audio players for the watermarked and, when applicable, distorted recording.
-
-Processed WAV files are written to separate subdirectories under `wyniki/`. This directory is excluded from version control.
+Start with a test without distortions. Model weights may be downloaded on first use. Output recordings are stored in separate subdirectories under `wyniki/`, which is excluded from version control.
 
 ## Project structure
 
 ```text
 watermark_project/
 ├── app.py                  # Streamlit interface
-├── engine.py               # Test workflow, detection results and BER
+├── engine.py               # Watermarking test workflow
 ├── app_configs.py          # Distortion pipeline
-├── audio_manipulation.py   # Noise, volume, filtering and cropping
-├── compression.py          # MP3, AAC and OGG conversion
-├── evaluation_metrics.py   # Audio quality/intelligibility functions
-├── adapters/               # Algorithm adapters and worker scripts
+├── audio_manipulation.py   # Audio processing
+├── compression.py          # Audio compression
+├── evaluation_metrics.py   # Audio evaluation functions
+├── adapters/               # Algorithm adapters and workers
 ├── environments/           # Conda environment definitions
 └── README.md
 ```
 
-The engine can also be called independently of Streamlit. For example, with `test.wav` in the project root:
+The engine can also be used without Streamlit. With `test.wav` in the project directory and `wm-app` active:
 
 ```bash
-python -c 'from engine import run_test; result = run_test("test.wav", "audioseal", output_dir="wyniki"); print(result["ber"])'
+python -c 'from engine import run_test; print(run_test("test.wav", "audioseal", output_dir="wyniki")["ber"])'
 ```
-
-Run this command from the activated `wm-app` environment.
 
 ## Troubleshooting
 
-**`conda: command not found`** — Install Miniconda or Anaconda and open a Conda-enabled shell. Confirm that `conda --version` works before starting Streamlit.
+- **Conda or environment not found:** run `source ~/.bashrc` and `conda env list`. Check that all four `wm-*` environments exist.
+- **FFmpeg not found:** run `ffmpeg -version`. If needed, install it with `sudo apt install -y ffmpeg`.
+- **audiowmark not found:** run `command -v audiowmark` or set `AUDIOWMARK_BIN` to the installed binary.
+- **Streamlit not reachable:** check that the server has started and that the terminal is still open.
 
-**`EnvironmentNameNotFound`** — Check that all four environments were created and that their names match the `wm-*` names used by the adapters. Run `conda env list` to inspect them.
+### AudioSeal: JSONDecodeError on first use
 
-**audiowmark not found** — Check `command -v audiowmark`. If the executable is installed elsewhere, set `AUDIOWMARK_BIN` before launching the application.
+On a fresh installation, a JSON parsing error was observed during the first AudioSeal embedding attempt. The worker's output may contain additional messages during model initialization or download, although the exact cause has not been confirmed. Running the worker directly and retrying the test resolved the issue in the tested WSL2 setup.
 
-**FFmpeg or compression errors** — Confirm that the application was started from `wm-app` and that `ffmpeg -version` works in that environment.
+To reproduce the diagnostic test, run the following from the project directory with a valid mono WAV file of at least four seconds named `test.wav` (or substitute its path):
 
-**Model download errors** — Some models may need to download weights on first use. Check the network connection and the error output of the corresponding worker.
+```bash
+tmp_dir=$(mktemp -d)
+conda run -n wm-audioseal python adapters/audioseal_worker.py embed \
+  --input test.wav --output "$tmp_dir/marked.wav" --bits 0101010101010101
+conda run -n wm-audioseal python adapters/audioseal_worker.py detect \
+  --input "$tmp_dir/marked.wav"
+```
+
+If both commands succeed, retry the test in Streamlit. If the error persists, inspect the worker's stdout and stderr separately. Deprecation warnings alone do not indicate a failed test.

@@ -185,13 +185,16 @@ def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, outpu
                 saved_attacked_path = str(attacked_path)
             audio_to_detect = attacked_path
         # 4. Detekcja watermarku
-        detection_result = detect_watermark(
-            audio_to_detect,
-            algorithm_name
-        )
+        if pipeline:
+            detection_result = detect_watermark(
+                audio_to_detect,
+                algorithm_name
+            )
+
         # 5. Pobranie bitów wiadomości
         original_bits = embed_result["message_bits"]
         detected_bits = detection_result.get("detected_bits")
+
         # 6. Normalizacja wyników
         normalized_result = normalize_detection(
             algorithm_name,
@@ -200,11 +203,15 @@ def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, outpu
         )
 
         ber = calculate_ber(original_bits, detected_bits)
-        snr = calculate_SNR(data, attacked_data)
-        pesq = calculate_pesq(samplerate, data, attacked_data)
-        si_snr = calculate_SISNR(data, attacked_data, eps=1e-8)
-        stoi = calculate_stoi(data, attacked_data, samplerate)
-        visqol = calculate_visqol(marked_path, attacked_path)
+
+        snr = pesq = si_snr = stoi = visqol = None
+        if pipeline:
+            snr = calculate_SNR(data, attacked_data)
+            pesq = calculate_pesq(samplerate, data, attacked_data)
+            si_snr = calculate_SISNR(data, attacked_data, eps=1e-8)
+            stoi = calculate_stoi(data, attacked_data, samplerate)
+            visqol = calculate_visqol(marked_path, attacked_path)
+
         # 8. Zwrócenie wyników
         return {
             "algorithm": algorithm_name,

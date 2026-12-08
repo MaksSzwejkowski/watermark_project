@@ -13,7 +13,8 @@ import soundfile as sf
 
 
 MESSAGE_LENGTH = 40
-DURATION = 4.0
+SAMPLE_RATE = 44100
+BLOCK_SECONDS = 6
 MODEL_TYPE = "44.1k"
 
 
@@ -50,119 +51,139 @@ def bytes_to_bits(message_bytes):
 
 
 def load_audio(input_path):
-    input_file = Path(input_path)
-
-    if not input_file.is_file():
-        raise FileNotFoundError(f"Nie znaleziono pliku: {input_file}")
-
-    audio, sr = librosa.load(
-        str(input_file),
-        sr=None,
-        mono=True,
-        duration=DURATION
+    audio, samplerate = sf.read(input_path, dtype="float32", always_2d=True)
+    if audio.size == 0 or not np.isfinite(audio).all():
+        raise ValueError("Nagranie musi zawierać poprawne próbki.")
+    working = librosa.resample(
+        audio, orig_sr=samplerate, target_sr=SAMPLE_RATE, axis=0
     )
-
-    if len(audio) < int(sr * DURATION):
-        raise ValueError("Nagranie musi mieć co najmniej 4 sekundy.")
-
-    if not np.all(np.isfinite(audio)):
-        raise ValueError("Nagranie zawiera niepoprawne próbki.")
-
-    return audio, sr
+    return audio, samplerate, working
 
 
 def load_model():
-    with redirect_stdout(sys.stderr):
-        model = silentcipher.get_model(
-            model_type=MODEL_TYPE,
-            device="cpu"
-        )
+    return silentcipher.get_model(model_type=MODEL_TYPE, device="cpu")
 
-    return model
+
+def block_slices(sample_count, hop_length):
+    frame_count = (sample_count + hop_length - 1) // hop_length
+    max_frames = max(1, BLOCK_SECONDS * SAMPLE_RATE // hop_length)
+    block_count = (frame_count + max_frames - 1) // max_frames
+
+    for index in range(block_count):
+        start = (index * frame_count // block_count) * hop_length
+        stop = ((index + 1) * frame_count // block_count) * hop_length
+        yield slice(start, min(stop, sample_count))
 
 
 def embed(input_path, output_path, message_bits):
-    input_file = Path(input_path)
-    output_file = Path(output_path)
+    output = Path(output_path)
+    if output.exists():
+        raise FileExistsError(f"Plik już istnieje: {output}")
 
-    if input_file.resolve() == output_file.resolve():
-        raise ValueError("Plik wejściowy i wyjściowy są takie same.")
+    message = bits_to_bytes(message_bits)
+    audio, samplerate, working = load_audio(input_path)
+    watermark = np.zeros_like(working)
+    active = np.flatnonzero(np.any(working, axis=0))
 
-    if output_file.exists():
-        raise FileExistsError(f"Plik już istnieje: {output_file}")
+    if active.size:
+        with redirect_stdout(sys.stderr):
+            model = load_model()
+            for block in block_slices(len(working), model.config.HOP_LENGTH):
+                for channel in active:
+                    signal = working[block, channel]
+                    if not np.any(signal):
+                        continue
+                    marked, _ = model.encode_wav(
+                        signal, SAMPLE_RATE, message, calc_sdr=False
+                    )
+                    delta = marked - signal
+                    fade = min(SAMPLE_RATE // 100, len(delta) // 2)
+                    if fade:
+                        ramp = np.linspace(0, 1, fade, dtype=delta.dtype)
+                        if block.start:
+                            delta[:fade] *= ramp
+                        if block.stop < len(working):
+                            delta[-fade:] *= ramp[::-1]
+                    watermark[block, channel] = delta
 
-    message_bytes = bits_to_bytes(message_bits)
-    audio, sr = load_audio(input_file)
-    model = load_model()
+    signal_energy = np.sum(working ** 2, dtype=np.float64)
+    watermark_energy = np.sum(watermark ** 2, dtype=np.float64)
+    sdr = None
+    if signal_energy > 0 and watermark_energy > 0:
+        sdr = 10 * math.log10(signal_energy / watermark_energy)
 
-    with redirect_stdout(sys.stderr):
-        encoded, sdr = model.encode_wav(
-            audio,
-            sr,
-            message_bytes
-        )
-
-    output_file.parent.mkdir(parents=True, exist_ok=True)
-
-    sf.write(
-        str(output_file),
-        np.clip(encoded, -1.0, 1.0),
-        sr,
-        subtype="PCM_16",
-        format="WAV"
+    watermark = librosa.resample(
+        watermark, orig_sr=SAMPLE_RATE, target_sr=samplerate, axis=0
     )
-
-    sdr = float(sdr)
-
-    if not math.isfinite(sdr):
-        sdr = None
-
+    output.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(
+        output,
+        np.clip(audio + watermark[:len(audio)], -1, 1),
+        samplerate,
+        subtype="PCM_16",
+    )
     return {
         "operation": "embed",
-        "output_path": str(output_file.resolve()),
-        "sample_rate": int(sr),
+        "output_path": str(output.resolve()),
+        "sample_rate": samplerate,
         "message_bits": message_bits,
-        "sdr": sdr
+        "sdr": sdr,
     }
 
 
 def detect(input_path):
-    audio, sr = load_audio(input_path)
-    model = load_model()
+    _, samplerate, working = load_audio(input_path)
+    active = np.flatnonzero(np.any(working, axis=0))
+    votes = {}
 
-    with redirect_stdout(sys.stderr):
-        result = model.decode_wav(
-            audio,
-            sr,
-            phase_shift_decoding=False
-        )
+    if active.size:
+        with redirect_stdout(sys.stderr):
+            model = load_model()
+            for block in block_slices(len(working), model.config.HOP_LENGTH):
+                for channel in active:
+                    signal = working[block, channel]
+                    if not np.any(signal):
+                        continue
+                    result = model.decode_wav(
+                        signal, SAMPLE_RATE, phase_shift_decoding=False
+                    )
+                    if not result["status"] or not result.get("messages"):
+                        continue
+                    try:
+                        bits = bytes_to_bits(result["messages"][0])
+                    except (ValueError, TypeError):
+                        continue
 
-    status = bool(result["status"])
-    messages = result.get("messages")
-    confidences = result.get("confidences")
+                    values = result.get("confidences")
+                    score = float(values[0]) if values is not None and len(values) else None
+                    if score is not None and not math.isfinite(score):
+                        score = None
+                    votes.setdefault(bits, []).append(score)
+
+    def mean_confidence(scores):
+        valid = [score for score in scores if score is not None]
+        return sum(valid) / len(valid) if valid else None
 
     detected_bits = None
     confidence = None
+    if votes:
+        def rank(bits):
+            score = mean_confidence(votes[bits])
+            return len(votes[bits]), score if score is not None else -math.inf
 
-    if status and messages is not None and len(messages) > 0:
-        try:
-         detected_bits = bytes_to_bits(messages[0])
-        except (ValueError, TypeError):
-            detected_bits = None
-
-    if confidences is not None and len(confidences) > 0:
-        confidence = float(confidences[0])
-
-        if not math.isfinite(confidence):
-            confidence = None
+        detected_bits = max(votes, key=rank)
+        confidence = mean_confidence(votes[detected_bits])
 
     return {
         "operation": "detect",
         "detected_bits": detected_bits,
-        "status": status,
+        "status": detected_bits is not None,
         "confidence": confidence,
-        "sample_rate": int(sr)
+        "sample_rate": samplerate,
     }
+
+
+
 
 
 def main():
