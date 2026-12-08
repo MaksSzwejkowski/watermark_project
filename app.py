@@ -76,12 +76,10 @@ if uploaded_file is not None:
             if attack_type == "Dodanie szumu":
                 st.write("Parametry szumu:")
                 params["noise_amplitude"] = st.slider("Amplituda szumu", min_value=0.0, max_value=1.0, value=params.get("noise_amplitude"), step=0.05, key=f"noise_{uid}")
-
             elif attack_type == "Kompresja":
                 params["compression_type"] = st.selectbox(
                             "Wybierz rodzaj kompresji:",
                             ["MP3", "AAC", "OGG"], key=f"compression_{uid}")
-
             elif attack_type == "Przycinanie":
                 params["crop_range"] = st.slider(
                     "Zachowaj fragment (s)",
@@ -94,7 +92,6 @@ if uploaded_file is not None:
             elif attack_type == "Zmiana głośności":
                 st.write("Głośność:")
                 params["volume"] = st.slider("Głośność", min_value=0.0, max_value=1.0, value=params.get("volume"), step=0.05, key=f"vol_{uid}")
-
             elif attack_type == "Filtracja":
                 params["filter_type"] = st.selectbox(
                     "Wybierz rodzaj filtru:",

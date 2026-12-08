@@ -2,6 +2,7 @@ import pesq
 from  pystoi import stoi 
 from visqol import VisqolApi
 import numpy as np 
+import librosa
 
 def calculate_stoi(original, attacked, samplerate):
     stoi_score = stoi(original, attacked, samplerate)
