@@ -32,9 +32,8 @@ def calculate_SNR(original, attacked):
     snr = 10 * np.log10(signal_power / noise_power)      
     return snr
 
-def calculate_visqol(original, attacked):
-    api = VisqolApi()
-    api.create(mode="speech")
-    result = api.measure(original, attacked)
-    visqol_score = result.moslqo
-    return visqol_score
+api = VisqolApi()
+api.create(mode="speech")
+def calculate_visqol(original_path, attacked_path):
+    visqol_score = api.measure(str(original_path), str(attacked_path))
+    return visqol_score.moslqo

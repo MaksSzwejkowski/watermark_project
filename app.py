@@ -106,6 +106,7 @@ if uploaded_file is not None:
         st.write(f"PESQ: {result["PESQ"]:.3f}")
         st.write(f"SI-SNR: {result["SISNR"]:.3f}")
         st.write(f"STOI: {result["STOI"]:.3f}")
+        st.write(f"ViSQOL: {result["ViSQOL"]:.3f}")
         st.code(
         f"Oryginalna wiadomość: {result['original_bits']:^16}\n"
         f"Odebrana wiadomość:   {result['detected_bits']:^16}")

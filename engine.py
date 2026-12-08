@@ -204,6 +204,7 @@ def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, outpu
         pesq = calculate_pesq(samplerate, data, attacked_data)
         si_snr = calculate_SISNR(data, attacked_data, eps=1e-8)
         stoi = calculate_stoi(data, attacked_data, samplerate)
+        visqol = calculate_visqol(marked_path, attacked_path)
         # 8. Zwrócenie wyników
         return {
             "algorithm": algorithm_name,
@@ -215,6 +216,7 @@ def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, outpu
             "SISNR": si_snr,
             "PESQ": pesq,
             "STOI": stoi,
+            "ViSQOL":visqol,
             "score": detection_result.get("score"),
             "embed_result": embed_result,
             "detection_result": detection_result,
