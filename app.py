@@ -114,8 +114,21 @@ if uploaded_file is not None:
                 output_dir="wyniki",
             )
 
-        ber = result["BER"]
-        st.write("BER:", "Brak odczytu" if ber is None else ber)
+        baseline_ber = result["baseline_ber"]
+        st.write(
+            "BER przed zniekształceniami:",
+            "Brak odczytu" if baseline_ber is None else baseline_ber,
+        )
+
+        if result["saved_attacked_path"] is not None:
+            attacked_ber = result["attacked_ber"]
+            st.write(
+                "BER po zniekształceniach:",
+                "Brak odczytu" if attacked_ber is None else attacked_ber,
+            )
+
+        if result["metrics_note"]:
+            st.caption(result["metrics_note"])
 
         for key, label in (
             ("SNR", "SNR"),

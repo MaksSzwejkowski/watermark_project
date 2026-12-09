@@ -132,7 +132,6 @@ def calculate_ber(original_bits, detected_bits):
 # Główny silnik
 
 def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, output_dir=None):
-    #Wykonuje test watermarkingu z opcjonalnym łańcuchem zniekształceń.
     audio_info = get_audio_info(input_path)
     saved_marked_path = None
     saved_attacked_path = None
@@ -140,98 +139,88 @@ def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, outpu
     if output_dir is None:
         directory_context = TemporaryDirectory()
     else:
-        base_dir = Path(output_dir)
-        base_dir.mkdir(parents=True, exist_ok=True)
-        run_dir = base_dir / f"{algorithm_name}_{uuid4().hex[:8]}"
-        run_dir.mkdir()
-
+        run_dir = Path(output_dir) / f"{algorithm_name}_{uuid4().hex[:8]}"
+        run_dir.mkdir(parents=True)
         directory_context = nullcontext(run_dir)
 
     with directory_context as temp_dir:
         marked_path = Path(temp_dir) / "marked.wav"
-
-        # 1. Osadzenie watermarku
-        embed_result = embed_watermark(
-            input_path,
-            marked_path,
-            algorithm_name,
-            message_bits
-        )
-
-        detection_result = detect_watermark(
-            marked_path,
-            algorithm_name
-        )
-
+        embed_result = embed_watermark(input_path, marked_path, algorithm_name, message_bits)
         original_bits = embed_result["message_bits"]
-        detected_bits = detection_result.get("detected_bits")
+
+        baseline_result = detect_watermark(marked_path, algorithm_name)
+        baseline_detection = normalize_detection(algorithm_name, baseline_result, original_bits)
+        baseline_ber = calculate_ber(original_bits, baseline_detection["detected_bits"])
+
+        detection_result = baseline_result
+        normalized_result = baseline_detection
+        attacked_ber = None
+        snr = pesq = si_snr = stoi = visqol = None
+        metrics_note = None
 
         if output_dir is not None:
-             saved_marked_path = str(marked_path)
+            saved_marked_path = str(marked_path)
 
-        audio_to_detect = marked_path
         if pipeline:
             data, samplerate = sf.read(marked_path)
-
-            attacked_data = run_pipline(
-                data,
-                samplerate,
-                pipeline
-            )
+            attacked_data = run_pipline(data, samplerate, pipeline)
             attacked_path = Path(temp_dir) / "attacked.wav"
             sf.write(attacked_path, attacked_data, samplerate)
 
             if output_dir is not None:
                 saved_attacked_path = str(attacked_path)
-            audio_to_detect = attacked_path
-        # 4. Detekcja watermarku
-        if pipeline:
-            detection_result = detect_watermark(
-                audio_to_detect,
-                algorithm_name
+
+            detection_result = detect_watermark(attacked_path, algorithm_name)
+            normalized_result = normalize_detection(
+                algorithm_name, detection_result, original_bits
             )
+            attacked_ber = calculate_ber(original_bits, normalized_result["detected_bits"])
 
-        # 5. Pobranie bitów wiadomości
-        original_bits = embed_result["message_bits"]
-        detected_bits = detection_result.get("detected_bits")
+            if data.shape != attacked_data.shape:
+                metrics_note = (
+                    "Metryki jakości pominięto, ponieważ sygnały mają różne "
+                    "długości lub układ kanałów."
+                )
+            elif any(
+                step["type"] == "Kompresja"
+                and step["params"]["compression_type"] == "AAC"
+                for step in pipeline
+            ):
+                metrics_note = (
+                    "Metryki jakości po AAC wymagają sprawdzenia wyrównania sygnałów."
+                )
+            else:
+                attacked_pcm, _ = sf.read(attacked_path)
+                snr = calculate_SNR(data, attacked_pcm)
+                pesq = calculate_pesq(samplerate, data, attacked_pcm)
+                si_snr = calculate_SISNR(data, attacked_pcm, eps=1e-8)
+                stoi = calculate_stoi(data, attacked_pcm, samplerate)
+                visqol = calculate_visqol(marked_path, attacked_path)
 
-        # 6. Normalizacja wyników
-        normalized_result = normalize_detection(
-            algorithm_name,
-            detection_result,
-            original_bits
-        )
-
-        ber = calculate_ber(original_bits, detected_bits)
-
-        snr = pesq = si_snr = stoi = visqol = None
-        if pipeline:
-            snr = calculate_SNR(data, attacked_data)
-            pesq = calculate_pesq(samplerate, data, attacked_data)
-            si_snr = calculate_SISNR(data, attacked_data, eps=1e-8)
-            stoi = calculate_stoi(data, attacked_data, samplerate)
-            visqol = calculate_visqol(marked_path, attacked_path)
-
-        # 8. Zwrócenie wyników
         return {
             "algorithm": algorithm_name,
             "audio_info": audio_info,
             "original_bits": original_bits,
-            "detected_bits": detected_bits,
-            "BER": ber,
+            "detected_bits": normalized_result["detected_bits"],
+            "BER": attacked_ber if pipeline else baseline_ber,
+            "baseline_ber": baseline_ber,
+            "attacked_ber": attacked_ber,
+            "baseline_detection": baseline_detection,
             "SNR": snr,
             "SISNR": si_snr,
             "PESQ": pesq,
             "STOI": stoi,
-            "ViSQOL":visqol,
+            "ViSQOL": visqol,
+            "metrics_note": metrics_note,
             "score": detection_result.get("score"),
             "embed_result": embed_result,
             "detection_result": detection_result,
             "normalized_detection": normalized_result,
             "saved_marked_path": saved_marked_path,
-            "saved_attacked_path": saved_attacked_path
+            "saved_attacked_path": saved_attacked_path,
         }
-    
+
+
 # Test integracyjny
 if __name__ == "__main__":
     for algorithm_name in ALGORITHMS:
