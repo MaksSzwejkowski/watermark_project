@@ -6,7 +6,7 @@ The application was developed as part of an engineering thesis project. It provi
 
 ## Authors
 
-Maksymilian Szwejkowski and Michał Bagiński
+Maksymilian Szwejkowski and Michał Bagiński (https://github.com/Michal1004)
 
 
 ## Supported algorithms
