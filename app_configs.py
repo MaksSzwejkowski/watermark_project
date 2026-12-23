@@ -1,13 +1,12 @@
-import copy
 import os 
 import soundfile as sf
 import librosa
 from audio_manipulation import adding_noise, slicing, filtering, changing_amplitude
-from compression import kompresjaAAC, kompresjaMP3, kompresjaOGG
+from compression import compress_aac, compress_mp3, compress_ogg
 
 AVAILABLE_BLOCKS = {"Brak", "Dodanie szumu", "Kompresja", "Przycinanie", "Zmiana głośności", "Filtracja"}
 
-def run_pipline(data, samplerate, pipeline):
+def run_pipeline(data, samplerate, pipeline):
     new_data = data.copy()
 
     for step in pipeline:
@@ -27,14 +26,16 @@ def run_pipline(data, samplerate, pipeline):
             compression_type = params["compression_type"]
             if compression_type == "MP3":
                 attacked_audio = "temp_audio/attacked.mp3"
-                kompresjaMP3(temp_new_data, attacked_audio)
+                compress_mp3(temp_new_data, attacked_audio)
             elif compression_type == "AAC":
                 attacked_audio = "temp_audio/attacked.aac"
-                kompresjaAAC(temp_new_data, attacked_audio)
+                compress_aac(temp_new_data, attacked_audio)
             elif compression_type == "OGG":
                 attacked_audio = "temp_audio/attacked.ogg"
-                kompresjaOGG(temp_new_data, attacked_audio)
+                compress_ogg(temp_new_data, attacked_audio)
             new_data, samplerate = librosa.load(attacked_audio, sr=None, mono=False)
+            if new_data.ndim == 2:
+                new_data = new_data.T
 
         elif attack_type == "Przycinanie":
             crop_start, crop_end = params["crop_range"]

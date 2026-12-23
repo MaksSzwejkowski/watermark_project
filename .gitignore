@@ -8,3 +8,4 @@ venv/
 wyniki/
 test.aac
 .DS_Store
+.vscode/

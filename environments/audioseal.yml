@@ -1,4 +1,3 @@
-# Wersja testowa — Linux x86-64, CPU; na podstawie projekt_audio1.
 name: wm-audioseal
 channels:
   - conda-forge

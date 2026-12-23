@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 import secrets
 import soundfile as sf
 from contextlib import nullcontext
-from app_configs import run_pipline
+from app_configs import run_pipeline
 from uuid import uuid4
 from evaluation_metrics import calculate_pesq, calculate_stoi, calculate_visqol, calculate_SISNR, calculate_SNR
 
@@ -74,9 +74,7 @@ def get_audio_info(input_path):
         "duration": info.frames / info.samplerate
     }
 
-# Watermarking
 def embed_watermark(input_path, output_path, algorithm_name, message_bits=None):
-    #Osadza watermark i zwraca wynik adaptera
     adapter = get_adapter(algorithm_name)
 
     if message_bits is None:
@@ -89,14 +87,12 @@ def embed_watermark(input_path, output_path, algorithm_name, message_bits=None):
 
 
 def detect_watermark(audio_path, algorithm_name):
-    #Wykonuje detekcję watermarku
     adapter = get_adapter(algorithm_name)
     detection_result = adapter.detect(audio_path)
     return detection_result
 
 
 def normalize_detection(algorithm_name, detection_result, expected_bits=None):
-    #Ujednolica wynik detekcji różnych algorytmów
     detected_bits = detection_result.get("detected_bits")
     if expected_bits is None:
         message_match = None
@@ -129,7 +125,6 @@ def calculate_ber(original_bits, detected_bits):
             errors += 1
     return errors / len(original_bits)
 
-# Główny silnik
 
 def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, output_dir=None):
     audio_info = get_audio_info(input_path)
@@ -163,7 +158,7 @@ def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, outpu
 
         if pipeline:
             data, samplerate = sf.read(marked_path)
-            attacked_data = run_pipline(data, samplerate, pipeline)
+            attacked_data = run_pipeline(data, samplerate, pipeline)
             attacked_path = Path(temp_dir) / "attacked.wav"
             sf.write(attacked_path, attacked_data, samplerate)
 
@@ -221,7 +216,6 @@ def run_test(input_path, algorithm_name, message_bits=None, pipeline=None, outpu
         }
 
 
-# Test integracyjny
 if __name__ == "__main__":
     for algorithm_name in ALGORITHMS:
 
@@ -229,7 +223,7 @@ if __name__ == "__main__":
         detection = result["normalized_detection"]
 
         print(f"\nAlgorytm: {algorithm_name}")
-        print("BER:", result["ber"])
+        print("BER:", result["BER"])
         print("Message match:", detection["message_match"])
         print("Score:", detection["score"])
         print("Status:", detection["status"])

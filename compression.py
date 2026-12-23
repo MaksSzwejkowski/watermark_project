@@ -1,13 +1,16 @@
 from pydub import AudioSegment
 
-def kompresjaMP3(plikwav, plikmp3):
-    audio = AudioSegment.from_wav(plikwav)
-    audio.export(plikmp3, format="mp3")
 
-def kompresjaOGG(plikwav, plikogg):
-    audio = AudioSegment.from_wav(plikwav)
-    audio.export(plikogg, format="ogg")
+def compress_mp3(input_path, output_path):
+    audio = AudioSegment.from_wav(input_path)
+    audio.export(output_path, format="mp3")
 
-def kompresjaAAC(plikwav, plikaac):
-    audio = AudioSegment.from_wav(plikwav)
-    audio.export(plikaac, format="adts", codec="aac")
+
+def compress_ogg(input_path, output_path):
+    audio = AudioSegment.from_wav(input_path)
+    audio.export(output_path, format="ogg")
+
+
+def compress_aac(input_path, output_path):
+    audio = AudioSegment.from_wav(input_path)
+    audio.export(output_path, format="adts", codec="aac")

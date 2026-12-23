@@ -1,8 +1,26 @@
 # Audio Watermarking Test System
 
-A Python application for testing and comparing audio watermarking algorithms. It embeds a binary message in an audio recording, applies optional signal distortions, and checks whether the message can be recovered.
+A Python-based application for testing and comparing digital audio
+watermarking algorithms under various signal distortions.
 
-The application was developed as part of an engineering thesis project. It provides a common testing workflow for existing watermarking methods.
+The system integrates three neural network-based algorithms and one
+classical digital signal processing (DSP) method within a common
+experimental framework. It supports watermark embedding, detection,
+audio quality assessment and robustness evaluation.
+
+Developed as part of an engineering thesis at Poznan University of Technology.
+
+## Key features
+
+- Integration of four audio watermarking algorithms.
+- Configurable sequence of audio distortions.
+- Watermark detection before and after signal distortion.
+- Automatic bit error rate (BER) calculation.
+- Audio quality and intelligibility assessment.
+- WAV file upload and microphone recording.
+- Interactive web interface built with Streamlit.
+- Standalone Python engine for automated experiments.
+- Isolated Conda environments for neural network models.
 
 ## Authors
 
@@ -17,6 +35,34 @@ Maksymilian Szwejkowski and Michał Bagiński (https://github.com/Michal1004)
 | [WavMark](https://github.com/wavmark/wavmark) | 16 bits | Neural network |
 | [SilentCipher](https://github.com/sony/silentcipher) | 40 bits | Neural network |
 | [audiowmark](https://github.com/swesterfeld/audiowmark) | 128 bits | Patchwork-based signal processing |
+
+## Audio processing
+
+The system allows multiple signal distortions to be combined
+and applied in a user-defined order.
+
+| Distortion | Available parameters |
+| --- | --- |
+| Additive Gaussian noise | Noise amplitude |
+| Audio compression | MP3, AAC, OGG |
+| Filtering | Low-pass, high-pass, band-pass, band-stop |
+| Volume adjustment | Amplitude scaling factor |
+| Cropping | Start and end time |
+
+## Evaluation metrics
+
+| Metric | Description |
+| --- | --- |
+| BER | Bit Error Rate |
+| SNR | Signal-to-Noise Ratio |
+| SI-SNR | Scale-Invariant Signal-to-Noise Ratio |
+| PESQ | Perceptual Evaluation of Speech Quality |
+| STOI | Short-Time Objective Intelligibility |
+| ViSQOL | Virtual Speech Quality Objective Listener |
+
+BER is calculated before and after applying distortions.
+Audio quality metrics compare the watermarked recording with
+its distorted version when the signals are suitable for comparison.
 
 ## Installation
 
@@ -77,8 +123,6 @@ git clone https://github.com/MaksSzwejkowski/watermark_project.git
 cd watermark_project
 ```
 
-If the repository is private, an HTTPS clone requires authorized access, for example a GitHub personal access token with repository Contents read permission. Use the token instead of your GitHub password when prompted. Alternatively, download and extract the repository archive and open the project directory.
-
 ### 4. Create the Conda environments
 
 From the project directory:
@@ -122,10 +166,11 @@ If Streamlit asks for an email address on first launch, leave it blank and press
 
 ## Usage
 
-1. Upload a WAV recording and select a watermarking algorithm.
-2. Optionally configure a sequence of distortions, such as noise, filtering, volume adjustment, trimming or compression (MP3, AAC, OGG).
-3. Click **Uruchom przetwarzanie** to run the test.
-4. Inspect the recovered message and BER, and listen to the processed recordings.
+1. Upload a WAV file or record audio using a microphone.
+2. Select a watermarking algorithm.
+3. Optionally configure a sequence of distortions, such as noise, filtering, volume adjustment, trimming or compression (MP3, AAC, OGG).
+4. Click **Uruchom przetwarzanie** to run the test.
+5. Inspect the recovered message and BER, and listen to the processed recordings.
 
 Start with a test without distortions. Model weights may be downloaded on first use. Output recordings are stored in separate subdirectories under `wyniki/`, which is excluded from version control.
 
@@ -147,8 +192,28 @@ watermark_project/
 The engine can also be used without Streamlit. With `test.wav` in the project directory and `wm-app` active:
 
 ```bash
-python -c 'from engine import run_test; print(run_test("test.wav", "audioseal", output_dir="wyniki")["ber"])'
+python -c 'from engine import run_test; print(run_test("test.wav", "audioseal", output_dir="wyniki")["BER"])'
 ```
+
+## Testing
+
+The repository includes integration tests for all four watermarking
+algorithms. Each test verifies message embedding and recovery using
+the included `test.wav` recording.
+
+Activate the main application environment and run:
+
+```bash
+conda activate wm-app
+
+python test_audioseal_integration.py
+python test_wavmark_integration.py
+python test_silentcipher_integration.py
+python test_audiowmark_integration.py
+```
+
+The corresponding algorithm environments and external dependencies
+must be installed before running the tests.
 
 ## Troubleshooting
 
@@ -161,7 +226,7 @@ python -c 'from engine import run_test; print(run_test("test.wav", "audioseal", 
 
 On a fresh installation, a JSON parsing error was observed during the first AudioSeal embedding attempt. The worker's output may contain additional messages during model initialization or download, although the exact cause has not been confirmed. Running the worker directly and retrying the test resolved the issue in the tested WSL2 setup.
 
-To reproduce the diagnostic test, run the following from the project directory with a valid mono WAV file of at least four seconds named `test.wav` (or substitute its path):
+To reproduce the diagnostic test, run the following from the project directory using the included `test.wav` recording (or substitute its path):
 
 ```bash
 tmp_dir=$(mktemp -d)

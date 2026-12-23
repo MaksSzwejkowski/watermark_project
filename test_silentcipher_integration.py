@@ -6,9 +6,8 @@ import wave
 from adapters.silentcipher_adapter import embed, detect
 
 
-INPUT = Path("/home/vboxuser/audioseal/moja_pogadanka.wav")
+INPUT = Path(__file__).with_name("test.wav")
 MESSAGE = "0111101111101010011011111101111000001011"
-DURATION = 4.0
 
 
 def test_silentcipher():
@@ -25,14 +24,11 @@ def test_silentcipher():
 
         assert output.is_file(), "Nie utworzono pliku wynikowego"
 
-        # Sprawdzenie formatu WAV
-        with wave.open(str(output), "rb") as audio:
-            assert audio.getnchannels() == 1
+        with wave.open(str(INPUT), "rb") as source, wave.open(str(output), "rb") as audio:
+            assert audio.getnchannels() == source.getnchannels()
             assert audio.getsampwidth() == 2
-            assert audio.getframerate() == embed_result["sample_rate"]
-            assert audio.getnframes() == int(
-                DURATION * audio.getframerate()
-            )
+            assert audio.getframerate() == source.getframerate()
+            assert audio.getnframes() == source.getnframes()
 
         print("Format WAV PCM16: OK")
 

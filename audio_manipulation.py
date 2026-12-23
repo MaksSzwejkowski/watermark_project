@@ -18,7 +18,7 @@ def adding_noise(sample, noise_amplitude=0.01):
 
 def filtering(x, freq, btype, fs, order=4):
     b, a = signal.butter(order, freq, btype=btype, fs=fs)
-    filtered = signal.lfilter(b, a, x)
+    filtered = signal.lfilter(b, a, x, axis=0)
     return filtered
 
 if __name__ == "__main__":

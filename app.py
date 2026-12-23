@@ -98,9 +98,20 @@ if uploaded_file is not None:
                     ["Filtr dolnoprzepustowy", "Filtr górnoprzepustowy", "Filtr pasmowoprzepustowy", "Filtr pasmowozaporowy"],
                     key=f"ftype_{uid}")           
                 if params["filter_type"] in ["Filtr dolnoprzepustowy","Filtr górnoprzepustowy"]:     
-                    params["frequency"] = st.slider("Częstotliwość", min_value=1, max_value=int(samplerate/2), value = params.get("frequency"), step=100, key=f"freq_{uid}")
-                elif params["filter_type"] in ["Filtr pasmowoprzepustowy","Filtr pasmowozaporowy"]: 
-                    params["freq_start"], params["freq_stop"] = st.slider("Pasmo częstotliwości", min_value=1, max_value=int(samplerate/2), value=(params.get("freq_start", 1), params.get("freq_stop", 1000)), step=100, key=f"band_{uid}")
+                    params["frequency"] = st.slider("Częstotliwość", min_value=1, max_value=(samplerate - 1) // 2 , value = params.get("frequency"), step=100, key=f"freq_{uid}")
+                elif params["filter_type"] in ["Filtr pasmowoprzepustowy", "Filtr pasmowozaporowy"]:
+                    params["freq_start"], params["freq_stop"] = st.slider(
+                        "Pasmo częstotliwości",
+                        min_value=1,
+                        max_value=(samplerate - 1) // 2,
+                        value=(params.get("freq_start", 1), params.get("freq_stop", 1000)),
+                        step=100,
+                        key=f"band_{uid}"
+                    )
+
+                    if params["freq_start"] >= params["freq_stop"]:
+                        st.error("Dolna częstotliwość musi być mniejsza od górnej.")
+                        st.stop()
                 
     if st.button("Uruchom przetwarzanie"):
         with st.spinner("Przetwarzanie nagrania…"), TemporaryDirectory() as temp_dir:

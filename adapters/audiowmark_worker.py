@@ -19,10 +19,6 @@ MESSAGE_LENGTH = 128
 
 
 def bits_to_hex(message_bits):
-    """
-    Zamienia 128-bitową wiadomość na 32 znaki HEX.
-    Zwraca: str
-    """
     if len(message_bits) != MESSAGE_LENGTH:
         raise ValueError("Wiadomość musi mieć dokładnie 128 bitów.")
 
@@ -36,10 +32,6 @@ def bits_to_hex(message_bits):
 
 
 def hex_to_bits(message_hex):
-    """
-    Zamienia 32 znaki HEX na 128-bitową wiadomość.
-    Zwraca: str
-    """
     if len(message_hex) != 32:
         raise ValueError("Wiadomość musi mieć dokładnie 32 znaki HEX.")
 
@@ -53,10 +45,6 @@ def hex_to_bits(message_hex):
 
 
 def get_audio_info(input_path):
-    """
-    Odczytuje parametry pliku WAV.
-    Zwraca: dict
-    """
     with wave.open(str(input_path), "rb") as audio:
         sr = audio.getframerate()
         channels = audio.getnchannels()
@@ -70,10 +58,6 @@ def get_audio_info(input_path):
 
 
 def run_audiowmark(command):
-    """
-    Uruchamia zewnętrzny program audiowmark.
-    Zwraca: str (stdout programu)
-    """
     try:
         process = subprocess.run(
             command,
@@ -97,10 +81,6 @@ def run_audiowmark(command):
 
 
 def parse_detection_output(output_text):
-    """
-    Analizuje wynik audiowmark get.
-    Zwraca listę wykrytych kandydatów.
-    """
     candidates = []
 
     for line in output_text.splitlines():
@@ -138,10 +118,6 @@ def parse_detection_output(output_text):
 
 
 def embed(input_path, output_path, message_bits):
-    """
-    Osadza 128-bitową wiadomość w pliku WAV.
-    Zwraca: dict
-    """
     input_file = Path(input_path).resolve()
     output_file = Path(output_path).resolve()
 
@@ -153,16 +129,12 @@ def embed(input_path, output_path, message_bits):
             "Plik wejściowy i wyjściowy muszą być różne."
         )
 
-    # Sprawdzenie pliku wejściowego
     get_audio_info(input_file)
 
-    # Konwersja wiadomości na HEX
     message_hex = bits_to_hex(message_bits)
 
-    # Przygotowanie folderu wyjściowego
     output_file.parent.mkdir(parents=True, exist_ok=True)
 
-    # Polecenie programu audiowmark
     command = [
         AUDIOWMARK,
         "add",
@@ -171,7 +143,6 @@ def embed(input_path, output_path, message_bits):
         message_hex
     ]
 
-    # Wykonanie osadzania
     run_audiowmark(command)
 
     if not output_file.is_file():
@@ -179,7 +150,6 @@ def embed(input_path, output_path, message_bits):
             "Audiowmark nie utworzył pliku wyjściowego."
         )
 
-    # Odczyt parametrów nowego pliku
     output_wav = get_audio_info(output_file)
 
     return {
@@ -193,10 +163,6 @@ def embed(input_path, output_path, message_bits):
 
 
 def detect(input_path):
-    """
-    Wykrywa watermark w pliku WAV.
-    Zwraca: dict
-    """
     input_file = Path(input_path).resolve()
 
     if not input_file.is_file():
@@ -210,10 +176,8 @@ def detect(input_path):
         str(input_file)
     ]
 
-    # Uruchomienie detekcji
     output_text = run_audiowmark(command)
 
-    # Odczyt kandydatów
     candidates = parse_detection_output(output_text)
 
     detected_bits = None
@@ -222,7 +186,6 @@ def detect(input_path):
     decode_error = None
 
     if candidates:
-        # Pierwszy kandydat z listy wyników
         candidate = candidates[0]
 
         detected_bits = hex_to_bits(candidate["message_hex"])
@@ -245,11 +208,6 @@ def detect(input_path):
 
 
 def main():
-    """
-    Obsługuje polecenia embed i detect.
-    Wypisuje wynik JSON na stdout.
-    Zwraca: 0 lub 1
-    """
     parser = argparse.ArgumentParser(
         description="Worker algorytmu audiowmark"
     )
@@ -259,14 +217,12 @@ def main():
         required=True
     )
 
-    # Polecenie embed
     embed_parser = subparsers.add_parser("embed")
 
     embed_parser.add_argument("--input", required=True)
     embed_parser.add_argument("--output", required=True)
     embed_parser.add_argument("--bits", required=True)
 
-    # Polecenie detect
     detect_parser = subparsers.add_parser("detect")
 
     detect_parser.add_argument("--input", required=True)

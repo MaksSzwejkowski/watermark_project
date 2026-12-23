@@ -1,4 +1,3 @@
-# Wersja testowa — Linux x86-64, CPU; na podstawie projekt_audio5.
 name: wm-silentcipher
 channels:
   - conda-forge

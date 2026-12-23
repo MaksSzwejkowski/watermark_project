@@ -1,4 +1,3 @@
-# Wersja testowa — Linux x86-64, CPU; na podstawie projekt_audio4.
 name: wm-wavmark
 channels:
   - conda-forge
