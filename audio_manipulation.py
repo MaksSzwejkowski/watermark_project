@@ -17,9 +17,8 @@ def adding_noise(sample, noise_amplitude=0.01):
     return noisy_audio
 
 def filtering(x, freq, btype, fs, order=4):
-    b, a = signal.butter(order, freq, btype=btype, fs=fs)
-    filtered = signal.lfilter(b, a, x, axis=0)
-    return filtered
+    sos = signal.butter(order, freq, btype=btype, fs=fs, output="sos")
+    return signal.sosfilt(sos, x, axis=0)
 
 if __name__ == "__main__":
     data, samplerate = sf.read('test.wav')
@@ -34,14 +33,13 @@ if __name__ == "__main__":
             on = int(input("Żeby kontynuować wciśnij 1, żeby skończyć wciśnij 0 "))
 
         if(action == 'w' or action =='W'):
-            start = samplerate * int(input('Podaj początek wycinka w milisekundach: '))
-            end = samplerate * int(input('Podaj koniec wycinka w milisekundach: '))
+            start = int(samplerate * float(input('Podaj początek wycinka w milisekundach: ')) / 1000)
+            end = int(samplerate * float(input('Podaj koniec wycinka w milisekundach: ')) / 1000)
             new_data = slicing(new_data, start, end)
             on = int(input("Żeby kontynuować wciśnij 1, żeby skończyć wciśnij 0 "))
 
         if(action == 's' or action == 'S'):
-            noise = np.random.normal(0, 0.01, data.shape)
-            new_data = adding_noise(new_data, noise)
+            new_data = adding_noise(new_data, 0.01)
             on = int(input("Żeby kontynuować wciśnij 1, żeby skończyć wciśnij 0 "))
 
 
