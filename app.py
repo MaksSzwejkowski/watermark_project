@@ -6,6 +6,8 @@ import uuid
 import soundfile as sf
 from app_configs import AVAILABLE_BLOCKS
 from engine import run_test, ALGORITHMS
+from copy import deepcopy
+import numpy as np
 
 
 if "pipeline" not in st.session_state:
@@ -75,7 +77,12 @@ if uploaded_file is not None:
 
             if attack_type == "Dodanie szumu":
                 st.write("Parametry szumu:")
-                params["noise_amplitude"] = st.slider("Amplituda szumu", min_value=0.0, max_value=1.0, value=params.get("noise_amplitude"), step=0.05, key=f"noise_{uid}")
+                params["snr_db"] = st.slider(
+                    "Zadany SNR [dB]",
+                    min_value=0, max_value=50, value=20, step=1,
+                    key=f"snr_{uid}",
+                    help="Im wyższy SNR, tym słabszy szum. Poziom odniesienia to oryginalne nagranie.",
+                )
             elif attack_type == "Kompresja":
                 params["compression_type"] = st.selectbox(
                             "Wybierz rodzaj kompresji:",
@@ -118,10 +125,25 @@ if uploaded_file is not None:
             file_path = Path(temp_dir) / "input.wav"
             file_path.write_bytes(uploaded_file.getbuffer())
 
+            pipeline = deepcopy(st.session_state.pipeline)
+            noise_steps = [s for s in pipeline if s["type"] == "Dodanie szumu"]
+
+            if noise_steps:
+                original, _ = sf.read(file_path)
+                rms = float(np.sqrt(np.mean(np.square(original))))
+
+                if not np.isfinite(rms) or rms == 0:
+                    st.error("Nie można ustawić SNR dla ciszy lub nieprawidłowego sygnału.")
+                    st.stop()
+
+                for step in noise_steps:
+                    snr_db = step["params"].pop("snr_db")
+                    step["params"]["noise_amplitude"] = rms * 10 ** (-snr_db / 20)
+
             result = run_test(
                 input_path=file_path,
                 algorithm_name=algorithm_name,
-                pipeline=st.session_state.pipeline,
+                pipeline=pipeline,
                 output_dir="wyniki",
             )
 
